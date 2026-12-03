@@ -21,22 +21,73 @@ routerAdd(
 
 routerAdd(
   'PATCH',
-  '/api/campus-admin/moderation/{collection}/{id}',
+  '/api/campus-admin/actions/{kind}/{id}',
   (e) => {
-    const collection = e.request.pathValue('collection')
-    if (collection !== 'items' && collection !== 'wishes')
-      throw e.notFoundError()
-
-    const body = e.requestInfo().body
-    if (Object.keys(body).length !== 1 || typeof body.hidden !== 'boolean') {
-      throw e.badRequestError('请指定有效的隐藏状态')
+    const kind = e.request.pathValue('kind')
+    const { action, reason } = e.requestInfo().body
+    const content = kind === 'items' || kind === 'wishes'
+    const validAction = content
+      ? action === 'hide' || action === 'restore'
+      : kind === 'users'
+        ? action === 'restrict' || action === 'unrestrict'
+        : kind === 'orders' && action === 'cancel'
+    if (!validAction) throw e.badRequestError('请选择有效的处置操作')
+    if (
+      typeof reason !== 'string' ||
+      !reason.trim() ||
+      reason.trim().length > 300
+    ) {
+      throw e.badRequestError('请填写 1 到 300 字的处置原因')
     }
 
     e.app.runInTransaction((tx) => {
-      const record = tx.findRecordById(collection, e.request.pathValue('id'))
-      if (record.getBool('moderationHidden') === body.hidden) return
-      record.set('moderationHidden', body.hidden)
+      const record = tx.findRecordsByFilter(kind, 'id = {:id}', '', 1, 0, {
+        id: e.request.pathValue('id'),
+      })[0]
+      if (!record) throw e.notFoundError()
+      let label = record.getString('title')
+      if (kind === 'orders') {
+        const status = record.getString('status')
+        if (status === 'cancelled') return
+        if (status !== 'pending' && status !== 'accepted')
+          throw e.badRequestError('已完成的交易不能取消')
+        const syncOrderItemStatus = require(
+          `${__hooks}/lib/order-item-status.js`
+        )
+        syncOrderItemStatus(tx, record, 'cancelled')
+        record.set('status', 'cancelled')
+        label = tx
+          .findRecordById('items', record.getString('item'))
+          .getString('title')
+      } else {
+        if (kind === 'users') {
+          if (record.getBool('isAdmin'))
+            throw e.badRequestError('管理员账号不适用此操作')
+          label =
+            record.getString('nickname') ||
+            record.getString('name') ||
+            record.getString('email') ||
+            record.id
+        }
+        const field = content ? 'moderationHidden' : 'marketRestricted'
+        const enabled = action === 'hide' || action === 'restrict'
+        if (record.getBool(field) === enabled) return
+        record.set(field, enabled)
+      }
       tx.save(record)
+
+      const log = new Record(tx.findCollectionByNameOrId('admin_actions'))
+      log.set('actor', e.auth.id)
+      log.set(
+        'actorName',
+        e.auth.getString('nickname') || e.auth.getString('email') || e.auth.id
+      )
+      log.set('target', record.id)
+      log.set('targetLabel', label)
+      log.set('kind', kind)
+      log.set('action', action)
+      log.set('reason', reason.trim())
+      tx.save(log)
     })
     return e.noContent(204)
   },

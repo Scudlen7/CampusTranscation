@@ -1,6 +1,5 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute, Outlet, redirect } from '@tanstack/react-router'
 import { pb } from '@/lib/pb'
-import { AdminDashboard } from '@/features/admin'
 
 export const Route = createFileRoute('/_authenticated/admin')({
   beforeLoad: () => {
@@ -8,5 +7,5 @@ export const Route = createFileRoute('/_authenticated/admin')({
       throw redirect({ to: '/403', replace: true })
     }
   },
-  component: AdminDashboard,
+  component: Outlet,
 })

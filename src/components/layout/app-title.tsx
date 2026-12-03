@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/sidebar'
 import { Button } from '../ui/button'
 
-export function AppTitle() {
+export function AppTitle({ isAdmin }: { isAdmin?: boolean }) {
   const { setOpenMobile } = useSidebar()
   return (
     <SidebarMenu>
@@ -21,7 +21,7 @@ export function AppTitle() {
         >
           <div>
             <Link
-              to='/'
+              to={isAdmin ? '/admin' : '/'}
               onClick={() => setOpenMobile(false)}
               className='grid flex-1 text-start text-sm leading-tight'
             >
@@ -29,7 +29,9 @@ export function AppTitle() {
                 <Recycle className='size-4 text-primary' />
                 校园集市
               </span>
-              <span className='truncate text-xs'>校园二手交易平台</span>
+              <span className='truncate text-xs'>
+                {isAdmin ? '平台管理后台' : '校园二手交易平台'}
+              </span>
             </Link>
             <ToggleSidebar />
           </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useAuthStore } from '@/stores/auth-store'
 import { cn } from '@/lib/utils'
 import { Separator } from '@/components/ui/separator'
 import { SidebarTrigger } from '@/components/ui/sidebar'
@@ -11,6 +12,7 @@ type HeaderProps = React.HTMLAttributes<HTMLElement> & {
 
 export function Header({ className, fixed, children, ...props }: HeaderProps) {
   const [offset, setOffset] = useState(0)
+  const isAdmin = useAuthStore((state) => state.auth.user?.isAdmin)
 
   useEffect(() => {
     const onScroll = () => {
@@ -45,9 +47,11 @@ export function Header({ className, fixed, children, ...props }: HeaderProps) {
         <SidebarTrigger variant='outline' className='max-md:scale-125' />
         <Separator orientation='vertical' className='h-6' />
         {children}
-        <div className='ms-auto flex shrink-0 items-center'>
-          <NotificationsBell />
-        </div>
+        {!isAdmin && (
+          <div className='ms-auto flex shrink-0 items-center'>
+            <NotificationsBell />
+          </div>
+        )}
       </div>
     </header>
   )

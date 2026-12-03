@@ -10,6 +10,12 @@ export const Route = createFileRoute('/_authenticated')({
         search: { redirect: location.href },
       })
     }
+    if (
+      pb.authStore.record?.isAdmin === true &&
+      !/^\/(admin|settings)(\/|$)/.test(location.pathname)
+    ) {
+      throw redirect({ to: '/admin', replace: true })
+    }
   },
   component: AuthenticatedLayout,
 })

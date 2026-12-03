@@ -47,12 +47,16 @@ export function ProfileDropdown() {
             <DropdownMenuItem asChild>
               <Link to='/settings'>个人资料</Link>
             </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link to='/my/items'>我的发布</Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link to='/my/orders'>我的交易</Link>
-            </DropdownMenuItem>
+            {user?.isAdmin !== true && (
+              <>
+                <DropdownMenuItem asChild>
+                  <Link to='/my/items'>我的发布</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to='/my/orders'>我的交易</Link>
+                </DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant='destructive' onClick={() => setOpen(true)}>

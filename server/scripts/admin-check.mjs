@@ -131,11 +131,13 @@ try {
       price: item.price,
       status: 'pending',
     })
-  const moderate = (client, record, hidden) =>
+  const act = (client, record, action, reason = '回归检查') =>
     client.send(
-      `/api/campus-admin/moderation/${record.collectionName}/${record.id}`,
-      { method: 'PATCH', body: { hidden } }
+      `/api/campus-admin/actions/${record.collectionName}/${record.id}`,
+      { method: 'PATCH', body: { action, reason } }
     )
+  const moderate = (client, record, hidden) =>
+    act(client, record, hidden ? 'hide' : 'restore')
   const view = (client, record) =>
     client.collection(record.collectionName).getOne(record.id)
 
@@ -144,7 +146,7 @@ try {
   const pending = await createIntent(other, item)
   await seller.collection('orders').update(accepted.id, { status: 'accepted' })
   await assert.rejects(moderate(seller, item, true), { status: 403 })
-  await assert.rejects(moderate(admin, item, 'true'), { status: 400 })
+  await assert.rejects(act(admin, item, 'hide', '  '), { status: 400 })
   await moderate(admin, item, true)
   await moderate(admin, item, true)
   await assert.rejects(view(publicClient, item), { status: 404 })
@@ -156,6 +158,11 @@ try {
     item.id
   )
   await assert.rejects(view(admin, accepted), { status: 404 })
+  const inspected = await admin.collection('admin_trades').getOne(accepted.id)
+  assert.equal(inspected.itemTitle, item.title)
+  assert.equal(inspected.sellerName, '卖家')
+  assert.equal(inspected.buyerId, buyer.authStore.record.id)
+  assert(!('phone' in inspected) && !('wechat' in inspected))
   await assert.rejects(
     seller.collection('items').update(item.id, { moderationHidden: false }),
     { status: 404 }
@@ -200,16 +207,99 @@ try {
     1
   )
 
+  for (const collection of [
+    'admin_accounts',
+    'admin_trades',
+    'admin_actions',
+  ]) {
+    assert.equal(
+      (await publicClient.collection(collection).getList()).totalItems,
+      0
+    )
+    assert.equal((await buyer.collection(collection).getList()).totalItems, 0)
+  }
+  const buyerAccount = await admin
+    .collection('admin_accounts')
+    .getOne(buyer.authStore.record.id)
+  assert.equal(buyerAccount.email, 'buyer@campus.test')
+  assert(!('phone' in buyerAccount) && !('password' in buyerAccount))
+  await assert.rejects(act(admin, adminUser, 'restrict'), { status: 400 })
+  await assert.rejects(act(other, buyer.authStore.record, 'restrict'), {
+    status: 403,
+  })
+  await act(admin, buyer.authStore.record, 'restrict', '复核期间暂停新交易')
+  await assert.rejects(
+    buyer
+      .collection('users')
+      .update(buyerAccount.id, { marketRestricted: false }),
+    { status: 404 }
+  )
+  await assert.rejects(
+    buyer
+      .collection('wishes')
+      .create({ title: '另一个许愿', status: 'open', user: buyerAccount.id }),
+    { status: 400 }
+  )
+  const freshItem = (
+    await seller
+      .collection('items')
+      .getList(1, 1, { filter: "status = 'on_sale'" })
+  ).items[0]
+  await assert.rejects(createIntent(buyer, freshItem), { status: 400 })
+  const sellerAccount = seller.authStore.record
+  await act(admin, sellerAccount, 'restrict')
+  await assert.rejects(publish(), { status: 400 })
+  await act(admin, sellerAccount, 'unrestrict')
+  assert.equal((await publish()).status, 'on_sale')
+
+  await assert.rejects(act(buyer, pending, 'cancel'), { status: 403 })
+  await act(admin, pending, 'cancel', '违规意向')
+  await act(admin, pending, 'cancel', '重复提交')
+  assert.equal((await view(other, pending)).status, 'cancelled')
+  assert.equal((await view(seller, item)).status, 'on_sale')
+  await act(admin, buyer.authStore.record, 'unrestrict')
+  const resumed = await createIntent(buyer, freshItem)
+  await seller.collection('orders').update(resumed.id, { status: 'accepted' })
+  await buyer.collection('orders').update(resumed.id, { status: 'completed' })
+  await assert.rejects(act(admin, resumed, 'cancel'), { status: 400 })
+  const history = await admin.collection('admin_actions').getFullList()
+  assert.equal(history.length, 9)
+  assert(
+    history.every(
+      (entry) => entry.actor === adminUser.id && entry.reason.length
+    )
+  )
+  assert.equal(
+    history.filter(
+      (entry) => entry.target === pending.id && entry.action === 'cancel'
+    ).length,
+    1
+  )
+  await assert.rejects(
+    admin.collection('admin_actions').delete(history[0].id),
+    { status: 403 }
+  )
+  await assert.rejects(
+    admin
+      .collection('admin_accounts')
+      .update(buyerAccount.id, { marketRestricted: true }),
+    { status: 400 }
+  )
+
   assert.deepEqual(await admin.send(overviewPath), {
     users: 4,
-    items: 3,
+    items: 4,
     wishes: 1,
-    orders: 2,
+    orders: 3,
   })
   await superuser.collection('users').update(adminUser.id, { isAdmin: false })
   await assert.rejects(admin.send(overviewPath), { status: 403 })
   await assert.rejects(moderate(admin, item, true), { status: 403 })
-  console.log('管理员权限、商品与许愿审核、交易与通知回归检查通过。')
+  assert.equal(
+    (await admin.collection('admin_accounts').getList()).totalItems,
+    0
+  )
+  console.log('后台明细、账号限制、内容审核、交易取消与处置记录回归检查通过。')
 } finally {
   if (backend && backend.exitCode === null) {
     const stopped = once(backend, 'exit')

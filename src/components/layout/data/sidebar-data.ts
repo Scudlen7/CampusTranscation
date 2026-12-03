@@ -1,15 +1,43 @@
 import {
   Gift,
+  ClipboardList,
+  Handshake,
   Heart,
   Package,
   PackagePlus,
   Settings,
   ShoppingCart,
+  ShieldCheck,
   Sparkles,
   Store,
   UserCog,
+  Users,
 } from 'lucide-react'
 import { type SidebarData } from '../types'
+
+export const adminSections = [
+  { id: 'users', title: '账户管理', icon: Users },
+  { id: 'items', title: '商品管理', icon: Package },
+  { id: 'wishes', title: '许愿管理', icon: Sparkles },
+  { id: 'orders', title: '交易意向', icon: Handshake },
+  { id: 'history', title: '处置记录', icon: ClipboardList },
+] as const
+
+export const adminSidebarData: SidebarData = {
+  navGroups: [
+    {
+      title: '平台管理',
+      items: [
+        { title: '平台概况', url: '/admin', icon: ShieldCheck },
+        ...adminSections.map(({ id, title, icon }) => ({
+          title,
+          url: `/admin/${id}`,
+          icon,
+        })),
+      ],
+    },
+  ],
+}
 
 export const sidebarData: SidebarData = {
   navGroups: [

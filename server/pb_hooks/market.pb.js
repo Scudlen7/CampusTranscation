@@ -112,38 +112,8 @@ onRecordUpdateRequest((e) => {
     if (!allowed)
       throw new BadRequestError('这笔意向单的状态已变化，请刷新后再操作')
 
-    if (
-      status !== previous &&
-      (status === 'accepted' || previous === 'accepted')
-    ) {
-      const item = tx.findRecordById('items', order.getString('item'))
-      const otherAccepted = tx.findRecordsByFilter(
-        'orders',
-        "item = {:item} && status = 'accepted' && id != {:id}",
-        '',
-        1,
-        0,
-        { item: item.id, id: order.id }
-      )
-      if (
-        status === 'accepted' &&
-        (otherAccepted.length ||
-          item.getString('status') !== 'on_sale' ||
-          item.getBool('moderationHidden'))
-      ) {
-        throw new BadRequestError('商品已被预订或已下架，当前无法接受这笔意向')
-      }
-      if (!otherAccepted.length) {
-        item.set(
-          'status',
-          { accepted: 'reserved', completed: 'sold', cancelled: 'on_sale' }[
-            status
-          ]
-        )
-        tx.save(item)
-      }
-    }
-
+    const syncOrderItemStatus = require(`${__hooks}/lib/order-item-status.js`)
+    syncOrderItemStatus(tx, order, status)
     order.set('status', status)
     e.record = order
     e.app = tx
