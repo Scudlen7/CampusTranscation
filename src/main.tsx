@@ -1,15 +1,16 @@
 import { StrictMode } from 'react'
 import ReactDOM from 'react-dom/client'
-import { ClientResponseError } from 'pocketbase'
 import {
   QueryCache,
   QueryClient,
   QueryClientProvider,
 } from '@tanstack/react-query'
 import { RouterProvider, createRouter } from '@tanstack/react-router'
+import { ClientResponseError } from 'pocketbase'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
 import { handleServerError } from '@/lib/handle-server-error'
+import { pb } from '@/lib/pb'
 import { DirectionProvider } from './context/direction-provider'
 import { FontProvider } from './context/font-provider'
 import { ThemeProvider } from './context/theme-provider'
@@ -54,6 +55,13 @@ const queryClient = new QueryClient({
       }
     },
   }),
+})
+
+let accountId = pb.authStore.record?.id
+pb.authStore.onChange((_token, record) => {
+  if (record?.id === accountId) return
+  accountId = record?.id
+  queryClient.clear()
 })
 
 // Create a new router instance

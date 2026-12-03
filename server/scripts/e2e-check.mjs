@@ -9,11 +9,8 @@ const TEST_PASSWORD = 'Test123456!'
 const DEMO_PASSWORD = process.env.PB_DEMO_PASSWORD || TEST_PASSWORD
 
 let TOKEN = ''
-let AUTH = ''
-
-function passwordFor(email) {
-  return email === SELLER_EMAIL ? process.env.PB_SELLER_PASSWORD || TEST_PASSWORD : TEST_PASSWORD
-}
+const SELLER_PASSWORD = process.env.PB_SELLER_PASSWORD || TEST_PASSWORD
+const fixtureIds = []
 
 async function api(path, { method = 'GET', body, formData, auth = true } = {}) {
   const headers = {}
@@ -70,10 +67,14 @@ async function loginSuperuser() {
   }
 }
 
-async function superuserQuery(path) {
+async function cleanFixtures() {
+  if (!fixtureIds.length) return
   const restore = await loginSuperuser()
   try {
-    return await api(path)
+    for (const id of fixtureIds) {
+      const response = await api(`/api/collections/items/records/${id}`, { method: 'DELETE' })
+      assert(response.ok || response.status === 404, '清理临时测试商品与关联记录')
+    }
   } finally {
     restore()
   }
@@ -115,6 +116,8 @@ async function main() {
   r = await api('/api/collections/items/records', { method: 'POST', formData: fd })
   assert(r.ok && r.data.id, '登录用户发布带图商品')
   const myItem = r.data
+  if (!r.ok) throw new Error('无法创建验收商品')
+  fixtureIds.push(myItem.id)
 
   // 校验 seller 必须是本人
   const fd2 = new FormData()
@@ -142,12 +145,33 @@ async function main() {
 
   console.log('== 5. 越权测试 ==')
   // demo 尝试改别人的商品
-  const favorites = (await api('/api/collections/favorites/records?perPage=100')).data.items
-  const otherItems = (await api('/api/collections/items/records?perPage=50')).data.items
-  const otherItem = otherItems.find((item) =>
-    item.seller !== demo.id && item.status === 'on_sale' && !favorites.some((favorite) => favorite.item === item.id)
-  )
-  if (!otherItem) throw new Error('找不到可用于验收的未收藏在售商品，请先导入种子数据')
+  const seller = await login(SELLER_EMAIL, SELLER_PASSWORD)
+  r = await api('/api/collections/items/records', {
+    method: 'POST',
+    body: {
+      title: '【验证】交易流程测试商品',
+      description: '脚本结束后会清理这件测试商品。',
+      price: 16,
+      condition: '全新',
+      category: myItem.category,
+      seller: seller.id,
+      status: 'on_sale',
+    },
+  })
+  if (!r.ok) throw new Error('无法创建卖家的验收商品')
+  const otherItem = r.data
+  fixtureIds.push(otherItem.id)
+  await login(DEMO_EMAIL, DEMO_PASSWORD)
+  const itemPath = `/api/collections/items/records/${otherItem.id}`
+  const viewPath = `/api/market/items/${otherItem.id}/view`
+  r = await api(itemPath)
+  const beforeViews = r.data.views
+  assert(r.ok && r.data.sellerProfile?.id === otherItem.seller, '买家可见卖家资料')
+  assert(!r.data.sellerProfile?.phone && !r.data.sellerProfile?.wechat && !r.data.sellerProfile?.email, '商品详情不会返回联系方式或邮箱')
+  const counts = await Promise.all([api(viewPath, { method: 'POST' }), api(viewPath, { method: 'POST' })])
+  assert(counts.every((entry) => entry.ok), '买家可以记录浏览量')
+  r = await api(itemPath)
+  assert(r.data.views >= beforeViews + 2, '并发浏览不会丢计数')
   r = await api(`/api/collections/items/records/${otherItem.id}`, {
     method: 'PATCH',
     body: { price: 0 },
@@ -176,7 +200,7 @@ async function main() {
   assert(r.ok, '取消收藏')
 
   console.log('== 7. 交易全流程 ==')
-  r = await api('/api/collections/orders/records', {
+  const orderRequest = {
     method: 'POST',
     body: {
       item: otherItem.id,
@@ -186,68 +210,63 @@ async function main() {
       message: '今晚东区食堂面交？',
       status: 'pending',
     },
-  })
+  }
+  const attempts = await Promise.all([
+    api('/api/collections/orders/records', orderRequest),
+    api('/api/collections/orders/records', orderRequest),
+  ])
+  r = attempts.find((attempt) => attempt.ok) ?? attempts[0]
   assert(r.ok && r.data.id, '买家发起购买意向')
-  const order = r.data
+  assert(attempts.filter((attempt) => attempt.ok).length === 1, '并发提交只创建一条购买意向')
   const orderId = r.data.id
 
   // 买家读订单
   r = await api(`/api/collections/orders/records/${orderId}`)
   assert(r.ok, '买家可读自己的意向单')
-  // 无关用户读订单（找一个既不是买家也不是卖家的人）
-  const allUsers = (await superuserQuery('/api/collections/users/records?perPage=50'))
-    .data.items
-  const otherItemSeller = allUsers.find((u) => u.id === otherItem.seller)
-  const bystander = allUsers.find(
-    (u) => u.id !== demo.id && u.id !== otherItem.seller
-  )
-  await login(bystander.email, passwordFor(bystander.email))
+  assert(r.data.sellerProfile?.id === otherItem.seller && !r.data.sellerProfile?.email && !r.data.sellerProfile?.name, '交易双方可见对方的交易资料')
+  const bystander = await login('chen@campus.test', TEST_PASSWORD)
   r = await api(`/api/collections/orders/records/${orderId}`)
   assert(!r.ok, '无关用户读取订单被拒绝')
+  const otherOrder = await api('/api/collections/orders/records', {
+    ...orderRequest,
+    body: { ...orderRequest.body, buyer: bystander.id },
+  })
+  assert(otherOrder.ok, '不同买家可以分别发起意向')
 
   // 卖家接受
-  await login(otherItemSeller.email, passwordFor(otherItemSeller.email))
+  await login(SELLER_EMAIL, SELLER_PASSWORD)
   r = await api(`/api/collections/orders/records/${orderId}`, {
     method: 'PATCH',
     body: { status: 'accepted' },
   })
   assert(r.ok && r.data.status === 'accepted', '卖家接受意向')
-  r = await api(`/api/collections/items/records/${otherItem.id}`, {
-    method: 'PATCH',
-    body: { status: 'reserved' },
-  })
+  r = await api(itemPath)
   assert(r.ok && r.data.status === 'reserved', '商品标记为已预订')
+  if (otherOrder.ok) {
+    await login('chen@campus.test', TEST_PASSWORD)
+    const otherOrderPath = `/api/collections/orders/records/${otherOrder.data.id}`
+    r = await api(otherOrderPath, { method: 'PATCH', body: { status: 'cancelled' } })
+    assert(r.ok && r.data.status === 'cancelled', '另一买家可撤回待处理意向')
+    r = await api(itemPath)
+    assert(r.ok && r.data.status === 'reserved', '撤回待处理意向不会释放其他买家的预订')
+  }
 
-  // 完成交易
+  // 买家确认完成也会同步更新商品。
+  await login(DEMO_EMAIL, DEMO_PASSWORD)
   r = await api(`/api/collections/orders/records/${orderId}`, {
     method: 'PATCH',
     body: { status: 'completed' },
   })
-  assert(r.ok && r.data.status === 'completed', '卖家确认交易完成')
-  r = await api(`/api/collections/items/records/${otherItem.id}`, {
-    method: 'PATCH',
-    body: { status: 'sold' },
-  })
+  assert(r.ok && r.data.status === 'completed', '买家确认交易完成')
+  r = await api(itemPath)
   assert(r.ok && r.data.status === 'sold', '商品标记为已售出')
 
-  // 恢复：取消订单让商品回到在售（保持 seed 数据干净）
-  r = await api(`/api/collections/orders/records/${orderId}`, {
-    method: 'PATCH',
-    body: { status: 'cancelled' },
-  })
+  await login(SELLER_EMAIL, SELLER_PASSWORD)
   r = await api(`/api/collections/items/records/${otherItem.id}`, {
     method: 'PATCH',
     body: { status: 'on_sale' },
   })
-  assert(r.ok, '恢复演示数据（商品回到在售）')
-
-  const restore = await loginSuperuser()
-  try {
-    r = await api(`/api/collections/orders/records/${orderId}`, { method: 'DELETE' })
-    assert(r.ok, '清理测试意向单')
-  } finally {
-    restore()
-  }
+  assert(r.ok, '已售商品可恢复在售')
 
   console.log('== 8. 清理测试商品 ==')
   await login(DEMO_EMAIL, DEMO_PASSWORD)
@@ -255,11 +274,16 @@ async function main() {
     method: 'DELETE',
   })
   assert(r.ok, '删除自己的测试商品')
-
-  if (!process.exitCode) console.log('\n🎉 全部端到端校验通过！')
 }
 
-main().catch((e) => {
-  console.error('❌ E2E 脚本异常:', e.message)
-  process.exit(1)
-})
+try {
+  try {
+    await main()
+  } finally {
+    await cleanFixtures()
+  }
+  if (!process.exitCode) console.log('\n🎉 全部端到端校验通过！')
+} catch (error) {
+  console.error('❌ E2E 脚本异常:', error.message)
+  process.exitCode = 1
+}

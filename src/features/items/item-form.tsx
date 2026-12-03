@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from '@tanstack/react-router'
+import { useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import { ImagePlus, Loader2, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
-import { pb, ITEM_CONDITIONS, type ExpandItemSeller } from '@/lib/pb'
-import { useCategories } from '@/features/market/api'
+import { pb, pbFileUrl, ITEM_CONDITIONS, type ExpandItemSeller } from '@/lib/pb'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
@@ -33,15 +33,14 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { useCategories } from '@/features/market/api'
 
 const MAX_IMAGES = 9
 const MAX_SIZE = 5 * 1024 * 1024
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
 const formSchema = z.object({
-  title: z
-    .string()
-    .min(2, '标题至少 2 个字')
-    .max(60, '标题最多 60 个字'),
+  title: z.string().min(2, '标题至少 2 个字').max(60, '标题最多 60 个字'),
   description: z
     .string()
     .min(5, '描述至少 5 个字')
@@ -50,12 +49,15 @@ const formSchema = z.object({
   price: z
     .string()
     .min(1, '请输入售价')
-    .refine((v) => !Number.isNaN(Number(v)) && Number(v) >= 0, '请输入有效价格'),
+    .refine(
+      (v) => Number.isFinite(Number(v)) && Number(v) > 0,
+      '请输入大于 0 的售价'
+    ),
   originalPrice: z
     .string()
     .optional()
     .refine(
-      (v) => !v || (!Number.isNaN(Number(v)) && Number(v) >= 0),
+      (v) => !v || (Number.isFinite(Number(v)) && Number(v) >= 0),
       '请输入有效价格'
     ),
   condition: z.string().min(1, '请选择成色'),
@@ -66,8 +68,10 @@ type ItemFormValues = z.infer<typeof formSchema>
 
 export function ItemForm({ itemId }: { itemId?: string }) {
   const navigate = useNavigate()
+  const qc = useQueryClient()
   const isEdit = !!itemId
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const previewUrls = useRef(new Set<string>())
 
   const { data: categories } = useCategories()
 
@@ -79,8 +83,7 @@ export function ItemForm({ itemId }: { itemId?: string }) {
 
   // 已有图片（编辑模式，文件名列表，可删除）
   const [keptImages, setKeptImages] = useState<string[]>([])
-  // 新增图片（File 对象）
-  const [newFiles, setNewFiles] = useState<File[]>([])
+  const [newImages, setNewImages] = useState<{ file: File; url: string }[]>([])
   const [submitting, setSubmitting] = useState(false)
 
   const form = useForm<ItemFormValues>({
@@ -103,6 +106,11 @@ export function ItemForm({ itemId }: { itemId?: string }) {
       .getOne<ExpandItemSeller>(itemId)
       .then((item) => {
         if (cancelled) return
+        if (item.seller !== pb.authStore.record?.id) {
+          toast.error('只有卖家可以编辑这件商品')
+          navigate({ to: '/items/$id', params: { id: itemId }, replace: true })
+          return
+        }
         setExistingItem(item)
         setKeptImages(item.images ?? [])
         form.reset({
@@ -116,6 +124,7 @@ export function ItemForm({ itemId }: { itemId?: string }) {
         })
       })
       .catch(() => {
+        if (cancelled) return
         toast.error('商品加载失败，可能已被删除')
         navigate({ to: '/my/items' })
       })
@@ -127,40 +136,30 @@ export function ItemForm({ itemId }: { itemId?: string }) {
     }
   }, [itemId, form, navigate])
 
-  const totalImages = keptImages.length + newFiles.length
+  const totalImages = keptImages.length + newImages.length
 
-  const previews = useMemo(
-    () => ({
-      kept: keptImages.map((f) => ({
-        key: f,
-        url: pb.files.getUrl(existingItem ?? { id: itemId ?? '' }, f, {
-          thumb: '150x150',
-        }),
-      })),
-      added: newFiles.map((f, i) => ({
-        key: `new-${i}-${f.name}`,
-        url: URL.createObjectURL(f),
-      })),
-    }),
-    [keptImages, newFiles, existingItem, itemId]
-  )
+  useEffect(() => {
+    const urls = previewUrls.current
+    return () => urls.forEach((url) => URL.revokeObjectURL(url))
+  }, [])
 
   function handleAddFiles(files: FileList | null) {
     if (!files) return
     const incoming = Array.from(files).filter(
-      (f) => f.type.startsWith('image/') && f.size <= MAX_SIZE
+      (f) => IMAGE_TYPES.includes(f.type) && f.size <= MAX_SIZE
     )
     const invalid = Array.from(files).length - incoming.length
     if (invalid > 0) {
-      toast.warning('已跳过非图片或超过 5MB 的文件')
+      toast.warning('请上传不超过 5MB 的 JPG、PNG 或 WebP 图片')
     }
-    setNewFiles((prev) => {
-      const room = MAX_IMAGES - keptImages.length - prev.length
-      if (incoming.length > room) {
-        toast.warning(`最多上传 ${MAX_IMAGES} 张图片`)
-      }
-      return [...prev, ...incoming.slice(0, Math.max(0, room))]
+    const room = MAX_IMAGES - totalImages
+    if (incoming.length > room) toast.warning(`最多上传 ${MAX_IMAGES} 张图片`)
+    const added = incoming.slice(0, room).map((file) => {
+      const url = URL.createObjectURL(file)
+      previewUrls.current.add(url)
+      return { file, url }
     })
+    setNewImages((prev) => [...prev, ...added])
   }
 
   async function onSubmit(values: ItemFormValues) {
@@ -175,29 +174,29 @@ export function ItemForm({ itemId }: { itemId?: string }) {
       fd.append('description', values.description)
       fd.append('category', values.category)
       fd.append('price', values.price)
-      if (values.originalPrice) {
-        fd.append('originalPrice', values.originalPrice)
-      }
+      fd.append('originalPrice', values.originalPrice || '0')
       fd.append('condition', values.condition)
-      if (values.location) {
-        fd.append('location', values.location)
-      }
+      fd.append('location', values.location || '')
 
       if (isEdit) {
-        // 已有图片按文件名引用（保留/重排），新文件追加
-        keptImages.forEach((name) => fd.append('images', name))
-        newFiles.forEach((f) => fd.append('images', f))
+        for (const name of existingItem?.images ?? []) {
+          if (!keptImages.includes(name)) fd.append('images-', name)
+        }
+        newImages.forEach(({ file }) => fd.append('images+', file))
         await pb.collection('items').update(itemId as string, fd)
+        qc.invalidateQueries({ queryKey: ['item', itemId] })
         toast.success('商品已更新')
         navigate({ to: '/items/$id', params: { id: itemId as string } })
       } else {
-        newFiles.forEach((f) => fd.append('images', f))
+        newImages.forEach(({ file }) => fd.append('images', file))
         fd.append('seller', pb.authStore.record?.id as string)
         fd.append('status', 'on_sale')
         const created = await pb.collection('items').create(fd)
         toast.success('发布成功！')
         navigate({ to: '/items/$id', params: { id: created.id } })
       }
+      qc.invalidateQueries({ queryKey: ['my-items'] })
+      qc.invalidateQueries({ queryKey: ['market-items'] })
     } catch (err: unknown) {
       const msg = String((err as { message?: string })?.message ?? '')
       if (msg.includes('seller') || msg.includes('status')) {
@@ -331,11 +330,7 @@ export function ItemForm({ itemId }: { itemId?: string }) {
                   <FormItem>
                     <FormLabel>售价（¥）</FormLabel>
                     <FormControl>
-                      <Input
-                        placeholder='35'
-                        inputMode='decimal'
-                        {...field}
-                      />
+                      <Input placeholder='35' inputMode='decimal' {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -348,11 +343,7 @@ export function ItemForm({ itemId }: { itemId?: string }) {
                   <FormItem>
                     <FormLabel>原价（选填）</FormLabel>
                     <FormControl>
-                      <Input
-                        placeholder='98'
-                        inputMode='decimal'
-                        {...field}
-                      />
+                      <Input placeholder='98' inputMode='decimal' {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -385,47 +376,54 @@ export function ItemForm({ itemId }: { itemId?: string }) {
                   {totalImages}/{MAX_IMAGES} 张，每张不超过 5MB
                 </span>
               </div>
-              <div className='grid grid-cols-4 gap-2 @container/content sm:grid-cols-5'>
-                {previews.kept.map((p) => (
-                  <div
-                    key={p.key}
-                    className='group relative aspect-square overflow-hidden rounded-md border bg-muted'
-                  >
-                    <img
-                      src={p.url}
-                      alt='商品图'
-                      className='size-full object-cover'
-                    />
-                    <button
-                      type='button'
-                      onClick={() =>
-                        setKeptImages((prev) => prev.filter((k) => k !== p.key))
-                      }
-                      className='absolute inset-0 hidden items-center justify-center bg-destructive/60 text-white group-hover:flex'
-                      aria-label='删除图片'
+              <div className='@container/content grid grid-cols-4 gap-2 sm:grid-cols-5'>
+                {existingItem &&
+                  keptImages.map((filename) => (
+                    <div
+                      key={filename}
+                      className='relative aspect-square overflow-hidden rounded-md border bg-muted'
                     >
-                      <Trash2 className='size-4' />
-                    </button>
-                  </div>
-                ))}
-                {previews.added.map((p) => (
+                      <img
+                        src={pbFileUrl(existingItem, filename, {
+                          thumb: '150x150',
+                        })}
+                        alt='商品图'
+                        className='size-full object-cover'
+                      />
+                      <button
+                        type='button'
+                        onClick={() =>
+                          setKeptImages((prev) =>
+                            prev.filter((name) => name !== filename)
+                          )
+                        }
+                        className='absolute end-1 top-1 flex size-8 items-center justify-center rounded-md bg-black/70 text-white hover:bg-destructive focus-visible:ring-2 focus-visible:ring-ring'
+                        aria-label='删除图片'
+                      >
+                        <Trash2 className='size-4' />
+                      </button>
+                    </div>
+                  ))}
+                {newImages.map(({ url }) => (
                   <div
-                    key={p.key}
-                    className='group relative aspect-square overflow-hidden rounded-md border bg-muted'
+                    key={url}
+                    className='relative aspect-square overflow-hidden rounded-md border bg-muted'
                   >
                     <img
-                      src={p.url}
+                      src={url}
                       alt='新图片'
                       className='size-full object-cover'
                     />
                     <button
                       type='button'
-                      onClick={() =>
-                        setNewFiles((prev) =>
-                          prev.filter((_, i) => `new-${i}-${prev[i].name}` !== p.key)
+                      onClick={() => {
+                        URL.revokeObjectURL(url)
+                        previewUrls.current.delete(url)
+                        setNewImages((prev) =>
+                          prev.filter((image) => image.url !== url)
                         )
-                      }
-                      className='absolute inset-0 hidden items-center justify-center bg-destructive/60 text-white group-hover:flex'
+                      }}
+                      className='absolute end-1 top-1 flex size-8 items-center justify-center rounded-md bg-black/70 text-white hover:bg-destructive focus-visible:ring-2 focus-visible:ring-ring'
                       aria-label='删除图片'
                     >
                       <Trash2 className='size-4' />
@@ -448,7 +446,7 @@ export function ItemForm({ itemId }: { itemId?: string }) {
               <input
                 ref={fileInputRef}
                 type='file'
-                accept='image/jpeg,image/png,image/webp'
+                accept={IMAGE_TYPES.join(',')}
                 multiple
                 className='hidden'
                 onChange={(e) => {
@@ -470,11 +468,7 @@ export function ItemForm({ itemId }: { itemId?: string }) {
             取消
           </Button>
           <Button type='submit' disabled={submitting}>
-            {submitting ? (
-              <Loader2 className='animate-spin' />
-            ) : (
-              <Upload />
-            )}
+            {submitting ? <Loader2 className='animate-spin' /> : <Upload />}
             {isEdit ? '保存修改' : '发布'}
           </Button>
         </div>

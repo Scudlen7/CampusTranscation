@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useNavigate } from '@tanstack/react-router'
 import { Loader2, UserPlus } from 'lucide-react'
+import { ClientResponseError } from 'pocketbase'
 import { toast } from 'sonner'
 import { pb } from '@/lib/pb'
 import { cn } from '@/lib/utils'
@@ -17,7 +18,6 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { PasswordInput } from '@/components/password-input'
 import {
   Select,
   SelectContent,
@@ -25,16 +25,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { PasswordInput } from '@/components/password-input'
 
 const formSchema = z
   .object({
     email: z.email({
       error: (iss) => (iss.input === '' ? '请输入邮箱' : '邮箱格式不正确'),
     }),
-    nickname: z
-      .string()
-      .min(1, '请输入昵称')
-      .max(30, '昵称最多 30 个字符'),
+    nickname: z.string().min(1, '请输入昵称').max(30, '昵称最多 30 个字符'),
     campus: z.enum(['东校区', '西校区', '南校区'], {
       error: () => '请选择所在校区',
     }),
@@ -76,15 +74,14 @@ export function SignUpForm({
         passwordConfirm: data.confirmPassword,
       })
       // 注册成功后直接登录
-      await pb
-        .collection('users')
-        .authWithPassword(data.email, data.password)
+      await pb.collection('users').authWithPassword(data.email, data.password)
       toast.success('注册成功，欢迎加入校园集市！')
       navigate({ to: '/', replace: true })
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { message?: string } })?.response?.message ?? ''
-      if (msg.includes('email')) {
+      if (
+        err instanceof ClientResponseError &&
+        err.response.data?.email?.code === 'validation_not_unique'
+      ) {
         toast.error('该邮箱已被注册')
         form.setError('email', { message: '该邮箱已被注册' })
       } else {

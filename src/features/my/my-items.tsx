@@ -32,8 +32,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Header } from '@/components/layout/header'
-import { Main } from '@/components/layout/main'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -44,13 +42,18 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Header } from '@/components/layout/header'
+import { Main } from '@/components/layout/main'
 import {
   useDeleteItem,
   useMyItems,
   useUpdateItemStatus,
 } from '@/features/market/api'
 
-const STATUS_VARIANT: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
+const STATUS_VARIANT: Record<
+  string,
+  'default' | 'secondary' | 'destructive' | 'outline'
+> = {
   on_sale: 'default',
   reserved: 'secondary',
   sold: 'outline',
@@ -185,15 +188,13 @@ export function MyItems() {
                             </Link>
                           </DropdownMenuItem>
                           <DropdownMenuItem asChild>
-                            <Link
-                              to='/items/$id/edit'
-                              params={{ id: item.id }}
-                            >
+                            <Link to='/items/$id/edit' params={{ id: item.id }}>
                               <Pencil /> 编辑
                             </Link>
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
-                          {item.status === 'off_shelf' ? (
+                          {(item.status === 'off_shelf' ||
+                            item.status === 'sold') && (
                             <DropdownMenuItem
                               onClick={() =>
                                 updateStatus.mutate({
@@ -202,9 +203,11 @@ export function MyItems() {
                                 })
                               }
                             >
-                              <ArrowUpDown /> 重新上架
+                              <ArrowUpDown />{' '}
+                              {item.status === 'sold' ? '恢复在售' : '重新上架'}
                             </DropdownMenuItem>
-                          ) : (
+                          )}
+                          {item.status === 'on_sale' && (
                             <DropdownMenuItem
                               onClick={() =>
                                 updateStatus.mutate({
@@ -216,18 +219,19 @@ export function MyItems() {
                               <ArrowUpDown /> 下架
                             </DropdownMenuItem>
                           )}
-                          {item.status !== 'sold' && (
-                            <DropdownMenuItem
-                              onClick={() =>
-                                updateStatus.mutate({
-                                  id: item.id,
-                                  status: 'sold',
-                                })
-                              }
-                            >
-                              <CheckCircle2 /> 标记已售
-                            </DropdownMenuItem>
-                          )}
+                          {item.status !== 'sold' &&
+                            item.status !== 'reserved' && (
+                              <DropdownMenuItem
+                                onClick={() =>
+                                  updateStatus.mutate({
+                                    id: item.id,
+                                    status: 'sold',
+                                  })
+                                }
+                              >
+                                <CheckCircle2 /> 标记已售
+                              </DropdownMenuItem>
+                            )}
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
                             variant='destructive'

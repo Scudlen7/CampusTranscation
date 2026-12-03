@@ -4,6 +4,7 @@
  * 截图输出: .preview/*.png
  */
 import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
@@ -16,6 +17,14 @@ mkdirSync(OUT, { recursive: true })
 
 const browser = await chromium.launch()
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+const errors = []
+page.on('pageerror', (error) => errors.push(error.message))
+page.on('response', (response) => {
+  const { pathname, port } = new URL(response.url())
+  if (port === '8090' && response.status() >= 400) {
+    errors.push(`${response.request().method()} ${pathname}: ${response.status()}`)
+  }
+})
 
 try {
   // 1. 未登录访问首页 → 应跳到登录页
@@ -35,9 +44,13 @@ try {
   console.log('✅ 2. 登录成功，进入市场页')
 
   // 3. 点开一个商品详情
-  await page.locator('a[href^="/items/"]').first().click()
-  await page.waitForURL('**/items/**', { timeout: 15000 })
+  await page.locator('a[href^="/items/"]:not([href="/items/new"])').first().click()
+  await page.waitForURL(/\/items\/[a-z0-9]{15}\/?$/, { timeout: 15000 })
+  await page.locator('h1').waitFor({ state: 'visible' })
   await page.waitForTimeout(1500)
+  assert.equal(await page.getByText('未知用户', { exact: true }).count(), 0)
+  assert.equal(await page.getByText('Something went wrong!', { exact: true }).count(), 0)
+  assert.deepEqual(errors, [])
   await page.screenshot({ path: `${OUT}03-detail.png`, fullPage: false })
   console.log('✅ 3. 商品详情页')
 
@@ -81,6 +94,7 @@ try {
   await page.waitForTimeout(500)
   await page.getByRole('button', { name: '退出登录' }).last().click()
   await page.waitForURL('**/sign-in**', { timeout: 10000 })
+  assert.deepEqual(errors, [])
   console.log('✅ 9. 退出登录回到登录页')
 
   console.log('\n🎉 UI 验收全部通过！截图在 .preview/ 目录')

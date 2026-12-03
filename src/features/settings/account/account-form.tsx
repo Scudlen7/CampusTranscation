@@ -1,8 +1,10 @@
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useNavigate } from '@tanstack/react-router'
 import { Loader2, Lock } from 'lucide-react'
 import { toast } from 'sonner'
+import { useAuthStore } from '@/stores/auth-store'
 import { pb } from '@/lib/pb'
 import { Button } from '@/components/ui/button'
 import {
@@ -30,6 +32,8 @@ const changePasswordSchema = z
 type ChangePasswordValues = z.infer<typeof changePasswordSchema>
 
 export function ChangePasswordForm() {
+  const navigate = useNavigate()
+  const resetAuth = useAuthStore((state) => state.auth.reset)
   const form = useForm<ChangePasswordValues>({
     resolver: zodResolver(changePasswordSchema),
     defaultValues: {
@@ -58,8 +62,9 @@ export function ChangePasswordForm() {
         password: values.newPassword,
         passwordConfirm: values.confirmPassword,
       })
-      toast.success('密码已修改')
-      form.reset()
+      resetAuth()
+      toast.success('密码已修改，请用新密码重新登录')
+      navigate({ to: '/sign-in', replace: true })
     } catch {
       toast.error('密码修改失败，请重试')
     }

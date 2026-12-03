@@ -1,20 +1,17 @@
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ClientResponseError } from 'pocketbase'
 import { toast } from 'sonner'
-import { pb } from '@/lib/pb'
-import type {
-  CategoryRecord,
-  ExpandFavoriteItem,
-  ExpandItemSeller,
-  ExpandOrderRelations,
-  FavoritesRecord,
-  ItemCondition,
-  ItemsRecord,
-  OrderStatus,
-  UsersRecord,
+import {
+  pb,
+  type CategoryRecord,
+  type ExpandFavoriteItem,
+  type ExpandItemSeller,
+  type ExpandOrderRelations,
+  type FavoritesRecord,
+  type ItemCondition,
+  type ItemsRecord,
+  type OrderStatus,
+  type UsersRecord,
 } from '@/lib/pb'
 
 // ---------------------------------------------------------------------------
@@ -48,10 +45,12 @@ export interface MarketFilters {
 
 function buildMarketFilter(f: MarketFilters): string {
   const parts = ["status = 'on_sale'"]
-  if (f.keyword) {
-    const kw = f.keyword.replace(/["']/g, '')
-    if (kw) parts.push(`(title ~ '${kw}' || description ~ '${kw}')`)
-  }
+  if (f.keyword)
+    parts.push(
+      pb.filter('(title ~ {:keyword} || description ~ {:keyword})', {
+        keyword: f.keyword,
+      })
+    )
   if (f.categoryId) parts.push(`category = '${f.categoryId}'`)
   if (f.condition && f.condition !== 'all') {
     parts.push(`condition = '${f.condition}'`)
@@ -78,15 +77,13 @@ export function useMarketItems(filters: MarketFilters) {
   return useQuery({
     queryKey: ['market-items', filters],
     queryFn: async () =>
-      pb.collection('items').getList<ExpandItemSeller>(
-        filters.page ?? 1,
-        PAGE_SIZE,
-        {
+      pb
+        .collection('items')
+        .getList<ExpandItemSeller>(filters.page ?? 1, PAGE_SIZE, {
           filter: buildMarketFilter(filters),
           sort: SORT_MAP[filters.sort ?? 'newest'],
-          expand: 'seller,category',
-        }
-      ),
+          expand: 'category',
+        }),
   })
 }
 
@@ -99,21 +96,26 @@ export function useItem(id: string) {
     queryKey: ['item', id],
     queryFn: async () =>
       pb.collection('items').getOne<ExpandItemSeller>(id, {
-        expand: 'seller,category',
+        expand: 'category',
       }),
     retry: 1,
   })
 }
 
-/** 记录浏览量（乐观，失败不提示） */
 export function useTrackView(id: string) {
+  const qc = useQueryClient()
   return useMutation({
-    mutationFn: async () => {
-      const item = await pb.collection('items').getOne<ItemsRecord>(id)
-      return pb.collection('items').update<ItemsRecord>(id, {
-        views: (item.views ?? 0) + 1,
-      })
+    mutationFn: () =>
+      pb.send<{ views: number }>(`/api/market/items/${id}/view`, {
+        method: 'POST',
+      }),
+    onSuccess: ({ views }) => {
+      qc.setQueryData<ExpandItemSeller>(['item', id], (item) =>
+        item ? { ...item, views: Math.max(item.views, views) } : item
+      )
     },
+    // 计数失败不影响已加载的详情。
+    onError: () => {},
   })
 }
 
@@ -153,7 +155,7 @@ export function useToggleFavorite() {
           .getFirstListItem<FavoritesRecord>(
             `user = '${userId}' && item = '${itemId}'`
           )
-          await pb.collection('favorites').delete(existing.id)
+        await pb.collection('favorites').delete(existing.id)
         return { favorited: false }
       }
       await pb.collection('favorites').create({ user: userId, item: itemId })
@@ -175,7 +177,7 @@ export function useMyFavorites() {
       pb.collection('favorites').getList<ExpandFavoriteItem>(1, 60, {
         filter: `user = '${pb.authStore.record?.id}'`,
         sort: '-created',
-        expand: 'item,item.seller,item.category',
+        expand: 'item,item.category',
       }),
   })
 }
@@ -225,13 +227,39 @@ export function useUpdateItemStatus() {
       qc.invalidateQueries({ queryKey: ['market-items'] })
       qc.invalidateQueries({ queryKey: ['item'] })
     },
-    onError: () => toast.error('操作失败，请重试'),
+    onError: (error) =>
+      toast.error(
+        error instanceof ClientResponseError && error.status === 400
+          ? error.message
+          : '操作失败，请重试'
+      ),
   })
 }
 
 // ---------------------------------------------------------------------------
 // 订单（交易）
 // ---------------------------------------------------------------------------
+
+export function useOpenOrder(itemId: string, enabled: boolean) {
+  const buyer = pb.authStore.record?.id
+  return useQuery({
+    queryKey: ['open-order', buyer, itemId],
+    enabled: enabled && !!buyer,
+    queryFn: async () => {
+      const result = await pb.collection('orders').getList(1, 1, {
+        filter: pb.filter(
+          "item = {:item} && buyer = {:buyer} && (status = 'pending' || status = 'accepted')",
+          {
+            item: itemId,
+            buyer,
+          }
+        ),
+        fields: 'id',
+      })
+      return result.totalItems > 0
+    },
+  })
+}
 
 export function useCreateOrder() {
   const qc = useQueryClient()
@@ -255,14 +283,16 @@ export function useCreateOrder() {
     onSuccess: () => {
       toast.success('已向卖家发送购买意向，请在「我的交易」中查看进展')
       qc.invalidateQueries({ queryKey: ['my-orders'] })
+      qc.invalidateQueries({ queryKey: ['open-order'] })
     },
-    onError: (err: unknown) => {
-      const msg = String((err as { message?: string })?.message ?? '')
-      if (msg.includes('unique') || msg.includes('already')) {
-        toast.error('你已经下过意向单了')
-      } else {
-        toast.error('下单失败，请重试')
-      }
+    onError: (error) => {
+      toast.error(
+        error instanceof ClientResponseError && error.status === 400
+          ? error.message
+          : '下单失败，请重试'
+      )
+      qc.invalidateQueries({ queryKey: ['open-order'] })
+      qc.invalidateQueries({ queryKey: ['item'] })
     },
   })
 }
@@ -275,7 +305,7 @@ export function useMyOrders() {
       return pb.collection('orders').getList<ExpandOrderRelations>(1, 60, {
         filter: `buyer = '${uid}' || seller = '${uid}'`,
         sort: '-created',
-        expand: 'item,item.seller,item.category,buyer,seller',
+        expand: 'item',
       })
     },
   })
@@ -284,22 +314,13 @@ export function useMyOrders() {
 export function useUpdateOrderStatus() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({
+    mutationFn: ({
       order,
       status,
-      itemId,
-      itemStatus,
     }: {
       order: ExpandOrderRelations
       status: OrderStatus
-      itemId: string
-      itemStatus?: ItemsRecord['status']
-    }) => {
-      await pb.collection('orders').update(order.id, { status })
-      if (itemStatus) {
-        await pb.collection('items').update(itemId, { status: itemStatus })
-      }
-    },
+    }) => pb.collection('orders').update(order.id, { status }),
     onSuccess: (_d, variables) => {
       const labels: Record<OrderStatus, string> = {
         pending: '待处理',
@@ -311,8 +332,17 @@ export function useUpdateOrderStatus() {
       qc.invalidateQueries({ queryKey: ['my-orders'] })
       qc.invalidateQueries({ queryKey: ['my-items'] })
       qc.invalidateQueries({ queryKey: ['market-items'] })
+      qc.invalidateQueries({ queryKey: ['open-order'] })
+      qc.invalidateQueries({ queryKey: ['item'] })
     },
-    onError: () => toast.error('操作失败，请重试'),
+    onError: (error) => {
+      toast.error(
+        error instanceof ClientResponseError && error.status === 400
+          ? error.message
+          : '操作失败，请重试'
+      )
+      qc.invalidateQueries({ queryKey: ['my-orders'] })
+    },
   })
 }
 

@@ -33,6 +33,7 @@ import { Route as AuthenticatedMyFavoritesRouteImport } from './routes/_authenti
 import { Route as AuthenticatedItemsNewRouteImport } from './routes/_authenticated/items/new'
 import { Route as AuthenticatedItemsIdRouteImport } from './routes/_authenticated/items/$id'
 import { Route as AuthenticatedErrorsErrorRouteImport } from './routes/_authenticated/errors/$error'
+import { Route as AuthenticatedItemsIdIndexRouteImport } from './routes/_authenticated/items/$id/index'
 import { Route as AuthenticatedItemsIdEditRouteImport } from './routes/_authenticated/items/$id/edit'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
@@ -162,6 +163,12 @@ const AuthenticatedErrorsErrorRoute =
     path: '/errors/$error',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedItemsIdIndexRoute =
+  AuthenticatedItemsIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedItemsIdRoute,
+  } as any)
 const AuthenticatedItemsIdEditRoute =
   AuthenticatedItemsIdEditRouteImport.update({
     id: '/edit',
@@ -194,6 +201,7 @@ export interface FileRoutesByFullPath {
   '/settings/notifications': typeof AuthenticatedSettingsNotificationsRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/items/$id/edit': typeof AuthenticatedItemsIdEditRoute
+  '/items/$id/': typeof AuthenticatedItemsIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/forgot-password': typeof authForgotPasswordRoute
@@ -208,7 +216,6 @@ export interface FileRoutesByTo {
   '/503': typeof errors503Route
   '/': typeof AuthenticatedIndexRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
-  '/items/$id': typeof AuthenticatedItemsIdRouteWithChildren
   '/items/new': typeof AuthenticatedItemsNewRoute
   '/my/favorites': typeof AuthenticatedMyFavoritesRoute
   '/my/items': typeof AuthenticatedMyItemsRoute
@@ -219,6 +226,7 @@ export interface FileRoutesByTo {
   '/settings/notifications': typeof AuthenticatedSettingsNotificationsRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
   '/items/$id/edit': typeof AuthenticatedItemsIdEditRoute
+  '/items/$id': typeof AuthenticatedItemsIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -247,6 +255,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/notifications': typeof AuthenticatedSettingsNotificationsRoute
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/items/$id/edit': typeof AuthenticatedItemsIdEditRoute
+  '/_authenticated/items/$id/': typeof AuthenticatedItemsIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -275,6 +284,7 @@ export interface FileRouteTypes {
     | '/settings/notifications'
     | '/settings/'
     | '/items/$id/edit'
+    | '/items/$id/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/forgot-password'
@@ -289,7 +299,6 @@ export interface FileRouteTypes {
     | '/503'
     | '/'
     | '/errors/$error'
-    | '/items/$id'
     | '/items/new'
     | '/my/favorites'
     | '/my/items'
@@ -300,6 +309,7 @@ export interface FileRouteTypes {
     | '/settings/notifications'
     | '/settings'
     | '/items/$id/edit'
+    | '/items/$id'
   id:
     | '__root__'
     | '/_authenticated'
@@ -327,6 +337,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/notifications'
     | '/_authenticated/settings/'
     | '/_authenticated/items/$id/edit'
+    | '/_authenticated/items/$id/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -513,6 +524,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedErrorsErrorRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/items/$id/': {
+      id: '/_authenticated/items/$id/'
+      path: '/'
+      fullPath: '/items/$id/'
+      preLoaderRoute: typeof AuthenticatedItemsIdIndexRouteImport
+      parentRoute: typeof AuthenticatedItemsIdRoute
+    }
     '/_authenticated/items/$id/edit': {
       id: '/_authenticated/items/$id/edit'
       path: '/edit'
@@ -548,10 +566,12 @@ const AuthenticatedSettingsRouteRouteWithChildren =
 
 interface AuthenticatedItemsIdRouteChildren {
   AuthenticatedItemsIdEditRoute: typeof AuthenticatedItemsIdEditRoute
+  AuthenticatedItemsIdIndexRoute: typeof AuthenticatedItemsIdIndexRoute
 }
 
 const AuthenticatedItemsIdRouteChildren: AuthenticatedItemsIdRouteChildren = {
   AuthenticatedItemsIdEditRoute: AuthenticatedItemsIdEditRoute,
+  AuthenticatedItemsIdIndexRoute: AuthenticatedItemsIdIndexRoute,
 }
 
 const AuthenticatedItemsIdRouteWithChildren =

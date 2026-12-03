@@ -7,10 +7,8 @@ import {
   Heart,
   MapPin,
   MessageCircle,
-  MessageSquare,
   Package,
   Pencil,
-  Phone,
   Store,
   X,
 } from 'lucide-react'
@@ -26,12 +24,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -49,6 +42,7 @@ import {
   useCreateOrder,
   useItem,
   useMyFavoriteIds,
+  useOpenOrder,
   useToggleFavorite,
   useTrackView,
   useUpdateItemStatus,
@@ -60,22 +54,27 @@ export function ItemDetail({ id }: { id: string }) {
   const { data: item, isLoading, isError } = useItem(id)
   const { data: favoriteIds } = useMyFavoriteIds()
   const toggleFavorite = useToggleFavorite()
-  const trackView = useTrackView(id)
+  const { mutate: trackView } = useTrackView(id)
   const updateItemStatus = useUpdateItemStatus()
   const createOrder = useCreateOrder()
+  const isMine = auth.user?.id === item?.seller
+  const buyable = item?.status === 'on_sale' && !isMine
+  const openOrder = useOpenOrder(id, buyable)
 
   const [activeImage, setActiveImage] = useState(0)
   const [orderOpen, setOrderOpen] = useState(false)
-  const [orderMessage, setOrderMessage] = useState('你好，我想要这件商品，方便面交吗？')
+  const [orderMessage, setOrderMessage] =
+    useState('你好，我想要这件商品，方便面交吗？')
 
   // 浏览量 +1（每个商品只记一次）
-  const viewedRef = useRef<string | null>(null)
+  const viewedRef = useRef(false)
+  const hasItem = !!item
   useEffect(() => {
-    if (item && viewedRef.current !== item.id) {
-      viewedRef.current = item.id
-      trackView.mutate()
+    if (hasItem && !viewedRef.current) {
+      viewedRef.current = true
+      trackView()
     }
-  }, [item, trackView])
+  }, [hasItem, trackView])
 
   if (isLoading) {
     return (
@@ -109,18 +108,16 @@ export function ItemDetail({ id }: { id: string }) {
     )
   }
 
-  const isMine = auth.user?.id === item.seller
-  const seller = item.expand?.seller
+  const seller = item.sellerProfile
   const images = item.images ?? []
   const currentUrl =
     images.length > 0 ? pbFileUrl(item, images[activeImage]) : undefined
   const favorited = favoriteIds?.has(item.id) ?? false
-  const buyable = item.status === 'on_sale' && !isMine
 
   function handleOrderSubmit() {
     createOrder.mutate(
       { item: item!, message: orderMessage },
-      { onSettled: () => setOrderOpen(false) }
+      { onSuccess: () => setOrderOpen(false) }
     )
   }
 
@@ -157,7 +154,7 @@ export function ItemDetail({ id }: { id: string }) {
                 </div>
               )}
               {item.status !== 'on_sale' && (
-                <Badge variant='destructive' className='absolute left-3 top-3'>
+                <Badge variant='destructive' className='absolute top-3 left-3'>
                   {ITEM_STATUS_LABELS[item.status]}
                 </Badge>
               )}
@@ -189,7 +186,7 @@ export function ItemDetail({ id }: { id: string }) {
           {/* 信息区 */}
           <div className='grid content-start gap-4'>
             <div className='grid gap-2'>
-              <h1 className='text-xl font-semibold leading-snug'>
+              <h1 className='text-xl leading-snug font-semibold'>
                 {item.title}
               </h1>
               <div className='flex items-baseline gap-3'>
@@ -236,7 +233,7 @@ export function ItemDetail({ id }: { id: string }) {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className='whitespace-pre-wrap text-sm leading-relaxed'>
+                <p className='text-sm leading-relaxed whitespace-pre-wrap'>
                   {item.description}
                 </p>
               </CardContent>
@@ -262,28 +259,13 @@ export function ItemDetail({ id }: { id: string }) {
                       {isMine ? '我' : userDisplayName(seller)}
                     </span>
                     <span className='text-xs text-muted-foreground'>
-                      {seller?.campus ?? '未知校区'} · {timeAgo(item.created)}发布
+                      {seller?.campus ?? '未知校区'} · {timeAgo(item.created)}
+                      发布
                     </span>
                   </div>
                 </div>
                 {seller?.bio && (
                   <p className='text-xs text-muted-foreground'>{seller.bio}</p>
-                )}
-                {!isMine && seller && (
-                  <div className='flex flex-wrap gap-4 text-xs text-muted-foreground'>
-                    {seller.phone && (
-                      <span className='flex items-center gap-1'>
-                        <Phone className='size-3.5' />
-                        {seller.phone}
-                      </span>
-                    )}
-                    {seller.wechat && (
-                      <span className='flex items-center gap-1'>
-                        <MessageSquare className='size-3.5' />
-                        微信 {seller.wechat}
-                      </span>
-                    )}
-                  </div>
                 )}
               </CardContent>
             </Card>
@@ -294,39 +276,60 @@ export function ItemDetail({ id }: { id: string }) {
                 <>
                   <Button
                     onClick={() =>
-                      navigate({ to: '/items/$id/edit', params: { id: item.id } })
+                      navigate({
+                        to: '/items/$id/edit',
+                        params: { id: item.id },
+                      })
                     }
                   >
                     <Pencil /> 编辑商品
                   </Button>
                   <Button
                     variant='outline'
+                    disabled={
+                      item.status === 'reserved' || updateItemStatus.isPending
+                    }
                     onClick={() =>
                       updateItemStatus.mutate({
                         id: item.id,
                         status:
-                          item.status === 'off_shelf' ? 'on_sale' : 'off_shelf',
+                          item.status === 'on_sale' ? 'off_shelf' : 'on_sale',
                       })
                     }
                   >
-                    {item.status === 'off_shelf' ? '重新上架' : '下架'}
+                    {item.status === 'reserved'
+                      ? '请在我的交易处理'
+                      : item.status === 'on_sale'
+                        ? '下架'
+                        : '恢复在售'}
                   </Button>
                 </>
               ) : (
                 <>
-                  <Button disabled={!buyable} onClick={() => setOrderOpen(true)}>
+                  <Button
+                    disabled={
+                      !buyable || openOrder.isPending || openOrder.data === true
+                    }
+                    onClick={() => setOrderOpen(true)}
+                  >
                     <MessageCircle />
-                    {item.status === 'on_sale' ? '我想要 · 发起意向' : '暂不可购买'}
+                    {openOrder.data
+                      ? '已发起购买意向'
+                      : buyable
+                        ? '我想要 · 发起意向'
+                        : '暂不可购买'}
                   </Button>
                   <Button
                     variant='outline'
+                    disabled={!favoriteIds || toggleFavorite.isPending}
                     onClick={() =>
                       toggleFavorite.mutate({
                         itemId: item.id,
                         favorited,
                       })
                     }
-                    aria-label='收藏'
+                    aria-label={favorited ? '取消收藏' : '收藏'}
+                    aria-pressed={favorited}
                   >
                     <Heart
                       className={
@@ -354,7 +357,7 @@ export function ItemDetail({ id }: { id: string }) {
           <DialogHeader>
             <DialogTitle>向卖家发起购买意向</DialogTitle>
             <DialogDescription>
-              卖家接受后你们可以通过电话/微信约面交，请留意「我的交易」中的状态变化。
+              发起意向后，可以在「我的交易」查看卖家联系方式及状态。
             </DialogDescription>
           </DialogHeader>
           <div className='grid gap-3'>
@@ -368,7 +371,7 @@ export function ItemDetail({ id }: { id: string }) {
               ) : null}
               <div className='grid flex-1 text-sm leading-tight'>
                 <span className='line-clamp-1 font-medium'>{item.title}</span>
-                <span className='text-primary font-semibold'>
+                <span className='font-semibold text-primary'>
                   {formatPrice(item.price)}
                 </span>
               </div>
@@ -389,7 +392,10 @@ export function ItemDetail({ id }: { id: string }) {
             >
               <X /> 取消
             </Button>
-            <Button onClick={handleOrderSubmit} disabled={createOrder.isPending}>
+            <Button
+              onClick={handleOrderSubmit}
+              disabled={createOrder.isPending || openOrder.data === true}
+            >
               <CheckCircle2 /> 发送意向
             </Button>
           </DialogFooter>

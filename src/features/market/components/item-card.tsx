@@ -38,7 +38,7 @@ export function ItemCard({
   const coverUrl = cover
     ? pbFileUrl(item, cover, { thumb: '600x450' })
     : undefined
-  const seller = item.expand?.seller
+  const seller = item.sellerProfile
 
   return (
     <Card className='group gap-0 overflow-hidden py-0 transition-shadow hover:shadow-lg'>
@@ -78,7 +78,7 @@ export function ItemCard({
         <Link
           to='/items/$id'
           params={{ id: item.id }}
-          className='line-clamp-2 text-sm font-medium leading-snug hover:text-primary'
+          className='line-clamp-2 text-sm leading-snug font-medium hover:text-primary'
         >
           {item.title}
         </Link>
@@ -137,7 +137,9 @@ export function ItemCard({
             >
               <Heart
                 className={
-                  favorited ? 'fill-destructive text-destructive size-3.5' : 'size-3.5'
+                  favorited
+                    ? 'size-3.5 fill-destructive text-destructive'
+                    : 'size-3.5'
                 }
               />
             </Button>

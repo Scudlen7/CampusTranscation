@@ -1,6 +1,5 @@
 import { create } from 'zustand'
-import type { UsersRecord } from '@/lib/pb'
-import { pb } from '@/lib/pb'
+import { pb, type UsersRecord } from '@/lib/pb'
 
 export interface AuthUser {
   id: string

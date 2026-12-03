@@ -30,7 +30,12 @@ export interface CategoryRecord {
   sort: number
 }
 
-export const ITEM_STATUSES = ['on_sale', 'reserved', 'sold', 'off_shelf'] as const
+export const ITEM_STATUSES = [
+  'on_sale',
+  'reserved',
+  'sold',
+  'off_shelf',
+] as const
 export type ItemStatus = (typeof ITEM_STATUSES)[number]
 
 export const ITEM_STATUS_LABELS: Record<ItemStatus, string> = {
@@ -99,11 +104,20 @@ export interface FavoritesRecord {
   created: string
 }
 
+type ListingProfile = Pick<
+  UsersRecord,
+  'id' | 'nickname' | 'avatar' | 'campus' | 'bio'
+>
+type TradeProfile = Pick<UsersRecord, 'id' | 'nickname' | 'phone' | 'wechat'>
+
 export type ExpandItemSeller = ItemsRecord & {
-  expand: { seller?: UsersRecord; category?: CategoryRecord }
+  sellerProfile?: ListingProfile
+  expand?: { category?: CategoryRecord }
 }
 export type ExpandOrderRelations = OrdersRecord & {
-  expand: { item?: ItemsRecord; buyer?: UsersRecord; seller?: UsersRecord }
+  buyerProfile?: TradeProfile
+  sellerProfile?: TradeProfile
+  expand?: { item?: ItemsRecord }
 }
 export type ExpandFavoriteItem = FavoritesRecord & {
   expand: { item?: ExpandItemSeller }
@@ -121,26 +135,27 @@ export function pbFileUrl(
   filename: string,
   opts?: { thumb?: string }
 ): string {
-  return pb.files.getUrl(record, filename, { thumb: opts?.thumb })
+  return pb.files.getURL(record, filename, { thumb: opts?.thumb })
 }
 
 /** 可用于展示用户信息的宽松结构（兼容 authStore.record / AuthUser） */
-type UserLike = {
-  nickname?: string
-  name?: string
-  email?: string
-  avatar?: string
-  id?: string
-} | null | undefined
+type UserLike =
+  | {
+      nickname?: string
+      name?: string
+      email?: string
+      avatar?: string
+      id?: string
+    }
+  | null
+  | undefined
 
 /** 头像 URL（带缩略图） */
 export function userAvatarUrl(user: UserLike): string | undefined {
   if (!user?.avatar || !user?.id) return undefined
-  return pbFileUrl(
-    { id: user.id, collectionName: 'users' },
-    user.avatar,
-    { thumb: '100x100' }
-  )
+  return pbFileUrl({ id: user.id, collectionName: 'users' }, user.avatar, {
+    thumb: '100x100',
+  })
 }
 
 /** 用户显示名：优先昵称 > 姓名 > 邮箱前缀 */

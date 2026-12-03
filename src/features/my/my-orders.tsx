@@ -9,8 +9,15 @@ import {
   UserRound,
   X,
 } from 'lucide-react'
-import { formatPrice, pbFileUrl, timeAgo, userDisplayName, ORDER_STATUS_LABELS, type ExpandOrderRelations } from '@/lib/pb'
 import { useAuthStore } from '@/stores/auth-store'
+import {
+  formatPrice,
+  pbFileUrl,
+  timeAgo,
+  userDisplayName,
+  ORDER_STATUS_LABELS,
+  type ExpandOrderRelations,
+} from '@/lib/pb'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -20,14 +27,17 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { Header } from '@/components/layout/header'
-import { Main } from '@/components/layout/main'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Header } from '@/components/layout/header'
+import { Main } from '@/components/layout/main'
 import { useMyOrders, useUpdateOrderStatus } from '@/features/market/api'
 
-const STATUS_VARIANT: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
+const STATUS_VARIANT: Record<
+  string,
+  'default' | 'secondary' | 'destructive' | 'outline'
+> = {
   pending: 'secondary',
   accepted: 'default',
   completed: 'outline',
@@ -38,7 +48,9 @@ export function MyOrders() {
   const { auth } = useAuthStore()
   const { data, isLoading } = useMyOrders()
   const updateStatus = useUpdateOrderStatus()
-  const [cancelTarget, setCancelTarget] = useState<ExpandOrderRelations | null>(null)
+  const [cancelTarget, setCancelTarget] = useState<ExpandOrderRelations | null>(
+    null
+  )
 
   const myId = auth.user?.id
   const [tab, setTab] = useState<'bought' | 'sold'>('bought')
@@ -64,7 +76,10 @@ export function MyOrders() {
               买卖双方的意向单都在这里管理
             </p>
           </div>
-          <Tabs value={tab} onValueChange={(v) => setTab(v as 'bought' | 'sold')}>
+          <Tabs
+            value={tab}
+            onValueChange={(v) => setTab(v as 'bought' | 'sold')}
+          >
             <TabsList>
               <TabsTrigger value='bought'>
                 <ShoppingCart className='size-4' /> 我买到的
@@ -108,8 +123,9 @@ export function MyOrders() {
             {orders.map((order) => {
               const item = order.expand?.item
               const isBuyer = order.buyer === myId
-              const counterpart = order.expand?.[isBuyer ? 'seller' : 'buyer']
-              const buyer = order.expand?.buyer
+              const counterpart = isBuyer
+                ? order.sellerProfile
+                : order.buyerProfile
               return (
                 <Card key={order.id} className='gap-3'>
                   <CardContent className='grid gap-3 py-0'>
@@ -125,6 +141,9 @@ export function MyOrders() {
                           ? '我'
                           : userDisplayName(counterpart)}
                         {counterpart?.phone ? ` · ${counterpart.phone}` : ''}
+                        {counterpart?.wechat
+                          ? ` · 微信 ${counterpart.wechat}`
+                          : ''}
                       </span>
                     </div>
 
@@ -168,12 +187,11 @@ export function MyOrders() {
                           <>
                             <Button
                               size='sm'
+                              disabled={updateStatus.isPending}
                               onClick={() =>
                                 updateStatus.mutate({
                                   order,
                                   status: 'accepted',
-                                  itemId: order.item,
-                                  itemStatus: 'reserved',
                                 })
                               }
                             >
@@ -182,11 +200,11 @@ export function MyOrders() {
                             <Button
                               size='sm'
                               variant='outline'
+                              disabled={updateStatus.isPending}
                               onClick={() =>
                                 updateStatus.mutate({
                                   order,
                                   status: 'cancelled',
-                                  itemId: order.item,
                                 })
                               }
                             >
@@ -197,12 +215,11 @@ export function MyOrders() {
                         {order.status === 'accepted' && (
                           <Button
                             size='sm'
+                            disabled={updateStatus.isPending}
                             onClick={() =>
                               updateStatus.mutate({
                                 order,
                                 status: 'completed',
-                                itemId: order.item,
-                                itemStatus: 'sold',
                               })
                             }
                           >
@@ -213,12 +230,11 @@ export function MyOrders() {
                           <Button
                             size='sm'
                             variant='outline'
+                            disabled={updateStatus.isPending}
                             onClick={() =>
                               updateStatus.mutate({
                                 order,
                                 status: 'cancelled',
-                                itemId: order.item,
-                                itemStatus: 'on_sale',
                               })
                             }
                           >
@@ -235,8 +251,8 @@ export function MyOrders() {
 
                     {order.message && (
                       <p className='rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground'>
-                        {order.expand?.buyer?.id === myId ? '我' : userDisplayName(buyer)}
-                        ：{order.message}
+                        {isBuyer ? '我' : userDisplayName(order.buyerProfile)}：
+                        {order.message}
                       </p>
                     )}
                   </CardContent>
@@ -251,7 +267,7 @@ export function MyOrders() {
         open={!!cancelTarget}
         onOpenChange={(open) => !open && setCancelTarget(null)}
         title='取消购买意向'
-        desc='确定要取消这笔意向单吗？取消后商品将重新对其他同学开放。'
+        desc='确定要撤回这笔购买意向吗？'
         confirmText='取消意向'
         destructive
         handleConfirm={() => {
@@ -259,8 +275,6 @@ export function MyOrders() {
             updateStatus.mutate({
               order: cancelTarget,
               status: 'cancelled',
-              itemId: cancelTarget.item,
-              itemStatus: 'on_sale',
             })
           setCancelTarget(null)
         }}
