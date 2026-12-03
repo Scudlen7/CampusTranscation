@@ -1,0 +1,400 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate } from '@tanstack/react-router'
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Eye,
+  Heart,
+  MapPin,
+  MessageCircle,
+  MessageSquare,
+  Package,
+  Pencil,
+  Phone,
+  Store,
+  X,
+} from 'lucide-react'
+import { useAuthStore } from '@/stores/auth-store'
+import {
+  formatPrice,
+  pbFileUrl,
+  timeAgo,
+  userAvatarUrl,
+  userDisplayName,
+  ITEM_STATUS_LABELS,
+} from '@/lib/pb'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Separator } from '@/components/ui/separator'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Textarea } from '@/components/ui/textarea'
+import { Header } from '@/components/layout/header'
+import { Main } from '@/components/layout/main'
+import {
+  useCreateOrder,
+  useItem,
+  useMyFavoriteIds,
+  useToggleFavorite,
+  useTrackView,
+  useUpdateItemStatus,
+} from '@/features/market/api'
+
+export function ItemDetail({ id }: { id: string }) {
+  const navigate = useNavigate()
+  const { auth } = useAuthStore()
+  const { data: item, isLoading, isError } = useItem(id)
+  const { data: favoriteIds } = useMyFavoriteIds()
+  const toggleFavorite = useToggleFavorite()
+  const trackView = useTrackView(id)
+  const updateItemStatus = useUpdateItemStatus()
+  const createOrder = useCreateOrder()
+
+  const [activeImage, setActiveImage] = useState(0)
+  const [orderOpen, setOrderOpen] = useState(false)
+  const [orderMessage, setOrderMessage] = useState('你好，我想要这件商品，方便面交吗？')
+
+  // 浏览量 +1（每个商品只记一次）
+  const viewedRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (item && viewedRef.current !== item.id) {
+      viewedRef.current = item.id
+      trackView.mutate()
+    }
+  }, [item, trackView])
+
+  if (isLoading) {
+    return (
+      <>
+        <Header>
+          <Skeleton className='h-8 w-40' />
+        </Header>
+        <Main>
+          <div className='grid gap-6 lg:grid-cols-[3fr_2fr]'>
+            <Skeleton className='aspect-[4/3] rounded-xl' />
+            <div className='grid gap-4'>
+              <Skeleton className='h-10 w-3/4' />
+              <Skeleton className='h-8 w-1/3' />
+              <Skeleton className='h-24' />
+            </div>
+          </div>
+        </Main>
+      </>
+    )
+  }
+
+  if (isError || !item) {
+    return (
+      <Main className='flex flex-col items-center justify-center gap-3 py-24'>
+        <Package className='size-12 text-muted-foreground' />
+        <p className='text-lg font-medium'>商品不存在或已被删除</p>
+        <Button variant='outline' onClick={() => navigate({ to: '/' })}>
+          返回市场
+        </Button>
+      </Main>
+    )
+  }
+
+  const isMine = auth.user?.id === item.seller
+  const seller = item.expand?.seller
+  const images = item.images ?? []
+  const currentUrl =
+    images.length > 0 ? pbFileUrl(item, images[activeImage]) : undefined
+  const favorited = favoriteIds?.has(item.id) ?? false
+  const buyable = item.status === 'on_sale' && !isMine
+
+  function handleOrderSubmit() {
+    createOrder.mutate(
+      { item: item!, message: orderMessage },
+      { onSettled: () => setOrderOpen(false) }
+    )
+  }
+
+  return (
+    <>
+      <Header>
+        <Button
+          variant='ghost'
+          size='sm'
+          className='-ms-2'
+          onClick={() => {
+            if (window.history.length > 1) window.history.back()
+            else navigate({ to: '/' })
+          }}
+        >
+          <ArrowLeft /> 返回
+        </Button>
+      </Header>
+
+      <Main>
+        <div className='grid gap-6 lg:grid-cols-[3fr_2fr]'>
+          {/* 图片区 */}
+          <div className='grid gap-3'>
+            <div className='relative aspect-[4/3] overflow-hidden rounded-xl bg-muted'>
+              {currentUrl ? (
+                <img
+                  src={currentUrl}
+                  alt={item.title}
+                  className='size-full object-contain'
+                />
+              ) : (
+                <div className='flex size-full items-center justify-center text-muted-foreground'>
+                  <Store className='size-16' />
+                </div>
+              )}
+              {item.status !== 'on_sale' && (
+                <Badge variant='destructive' className='absolute left-3 top-3'>
+                  {ITEM_STATUS_LABELS[item.status]}
+                </Badge>
+              )}
+            </div>
+            {images.length > 1 && (
+              <div className='flex gap-2 overflow-x-auto pb-1'>
+                {images.map((img, i) => (
+                  <button
+                    key={img}
+                    onClick={() => setActiveImage(i)}
+                    className={
+                      'size-16 shrink-0 overflow-hidden rounded-md border-2 ' +
+                      (i === activeImage
+                        ? 'border-primary'
+                        : 'border-transparent opacity-70 hover:opacity-100')
+                    }
+                  >
+                    <img
+                      src={pbFileUrl(item, img, { thumb: '150x150' })}
+                      alt={`图片 ${i + 1}`}
+                      className='size-full object-cover'
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* 信息区 */}
+          <div className='grid content-start gap-4'>
+            <div className='grid gap-2'>
+              <h1 className='text-xl font-semibold leading-snug'>
+                {item.title}
+              </h1>
+              <div className='flex items-baseline gap-3'>
+                <span className='text-3xl font-bold text-primary'>
+                  {formatPrice(item.price)}
+                </span>
+                {item.originalPrice ? (
+                  <span className='text-sm text-muted-foreground line-through'>
+                    原价 {formatPrice(item.originalPrice)}
+                  </span>
+                ) : null}
+              </div>
+              <div className='flex flex-wrap items-center gap-2 text-sm text-muted-foreground'>
+                <Badge variant='secondary'>{item.condition}</Badge>
+                {item.expand?.category && (
+                  <Link
+                    to='/'
+                    search={{ cat: item.expand.category.id }}
+                    className='text-xs underline-offset-2 hover:text-primary hover:underline'
+                  >
+                    {item.expand.category.name}
+                  </Link>
+                )}
+                {item.location && (
+                  <span className='flex items-center gap-0.5'>
+                    <MapPin className='size-3.5' />
+                    {item.location}
+                  </span>
+                )}
+                <span className='flex items-center gap-0.5'>
+                  <Eye className='size-3.5' />
+                  {item.views ?? 0} 次浏览
+                </span>
+                <span>发布于 {timeAgo(item.created)}</span>
+              </div>
+            </div>
+
+            <Separator />
+
+            <Card className='gap-3'>
+              <CardHeader className='pb-0'>
+                <CardTitle className='text-sm text-muted-foreground'>
+                  商品描述
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className='whitespace-pre-wrap text-sm leading-relaxed'>
+                  {item.description}
+                </p>
+              </CardContent>
+            </Card>
+
+            {/* 卖家卡片 */}
+            <Card className='gap-3'>
+              <CardContent className='grid gap-3 pt-0'>
+                <div className='flex items-center gap-3'>
+                  <Avatar className='size-11'>
+                    {userAvatarUrl(seller) ? (
+                      <AvatarImage
+                        src={userAvatarUrl(seller)}
+                        alt={userDisplayName(seller)}
+                      />
+                    ) : null}
+                    <AvatarFallback>
+                      {userDisplayName(seller).slice(0, 1)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className='grid flex-1 text-sm leading-tight'>
+                    <span className='font-medium'>
+                      {isMine ? '我' : userDisplayName(seller)}
+                    </span>
+                    <span className='text-xs text-muted-foreground'>
+                      {seller?.campus ?? '未知校区'} · {timeAgo(item.created)}发布
+                    </span>
+                  </div>
+                </div>
+                {seller?.bio && (
+                  <p className='text-xs text-muted-foreground'>{seller.bio}</p>
+                )}
+                {!isMine && seller && (
+                  <div className='flex flex-wrap gap-4 text-xs text-muted-foreground'>
+                    {seller.phone && (
+                      <span className='flex items-center gap-1'>
+                        <Phone className='size-3.5' />
+                        {seller.phone}
+                      </span>
+                    )}
+                    {seller.wechat && (
+                      <span className='flex items-center gap-1'>
+                        <MessageSquare className='size-3.5' />
+                        微信 {seller.wechat}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* 操作区 */}
+            <div className='grid grid-cols-[1fr_auto] gap-2'>
+              {isMine ? (
+                <>
+                  <Button
+                    onClick={() =>
+                      navigate({ to: '/items/$id/edit', params: { id: item.id } })
+                    }
+                  >
+                    <Pencil /> 编辑商品
+                  </Button>
+                  <Button
+                    variant='outline'
+                    onClick={() =>
+                      updateItemStatus.mutate({
+                        id: item.id,
+                        status:
+                          item.status === 'off_shelf' ? 'on_sale' : 'off_shelf',
+                      })
+                    }
+                  >
+                    {item.status === 'off_shelf' ? '重新上架' : '下架'}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button disabled={!buyable} onClick={() => setOrderOpen(true)}>
+                    <MessageCircle />
+                    {item.status === 'on_sale' ? '我想要 · 发起意向' : '暂不可购买'}
+                  </Button>
+                  <Button
+                    variant='outline'
+                    onClick={() =>
+                      toggleFavorite.mutate({
+                        itemId: item.id,
+                        favorited,
+                      })
+                    }
+                    aria-label='收藏'
+                  >
+                    <Heart
+                      className={
+                        favorited
+                          ? 'fill-destructive text-destructive'
+                          : undefined
+                      }
+                    />
+                  </Button>
+                </>
+              )}
+            </div>
+            {!isMine && item.status === 'reserved' && (
+              <p className='text-xs text-muted-foreground'>
+                该商品已有买家发起意向，可以收藏等候，若交易取消会重新上架
+              </p>
+            )}
+          </div>
+        </div>
+      </Main>
+
+      {/* 下单意向弹窗 */}
+      <Dialog open={orderOpen} onOpenChange={setOrderOpen}>
+        <DialogContent className='sm:max-w-md'>
+          <DialogHeader>
+            <DialogTitle>向卖家发起购买意向</DialogTitle>
+            <DialogDescription>
+              卖家接受后你们可以通过电话/微信约面交，请留意「我的交易」中的状态变化。
+            </DialogDescription>
+          </DialogHeader>
+          <div className='grid gap-3'>
+            <div className='flex items-center gap-3 rounded-lg border p-3'>
+              {images[0] ? (
+                <img
+                  src={pbFileUrl(item, images[0], { thumb: '150x150' })}
+                  alt={item.title}
+                  className='size-12 rounded-md object-cover'
+                />
+              ) : null}
+              <div className='grid flex-1 text-sm leading-tight'>
+                <span className='line-clamp-1 font-medium'>{item.title}</span>
+                <span className='text-primary font-semibold'>
+                  {formatPrice(item.price)}
+                </span>
+              </div>
+            </div>
+            <Textarea
+              value={orderMessage}
+              onChange={(e) => setOrderMessage(e.target.value)}
+              placeholder='给卖家留言（面交时间地点等）'
+              rows={3}
+              maxLength={200}
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              variant='outline'
+              onClick={() => setOrderOpen(false)}
+              disabled={createOrder.isPending}
+            >
+              <X /> 取消
+            </Button>
+            <Button onClick={handleOrderSubmit} disabled={createOrder.isPending}>
+              <CheckCircle2 /> 发送意向
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}

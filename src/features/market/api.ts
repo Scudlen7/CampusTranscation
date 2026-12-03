@@ -1,0 +1,330 @@
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { pb } from '@/lib/pb'
+import type {
+  CategoryRecord,
+  ExpandFavoriteItem,
+  ExpandItemSeller,
+  ExpandOrderRelations,
+  FavoritesRecord,
+  ItemCondition,
+  ItemsRecord,
+  OrderStatus,
+  UsersRecord,
+} from '@/lib/pb'
+
+// ---------------------------------------------------------------------------
+// 分类
+// ---------------------------------------------------------------------------
+
+export function useCategories() {
+  return useQuery({
+    queryKey: ['categories'],
+    queryFn: async () =>
+      pb.collection('categories').getFullList<CategoryRecord>({
+        sort: 'sort',
+      }),
+    staleTime: 5 * 60 * 1000,
+  })
+}
+
+// ---------------------------------------------------------------------------
+// 市场列表
+// ---------------------------------------------------------------------------
+
+export interface MarketFilters {
+  keyword?: string
+  categoryId?: string
+  condition?: ItemCondition | 'all'
+  minPrice?: number
+  maxPrice?: number
+  sort?: 'newest' | 'price_asc' | 'price_desc' | 'popular'
+  page?: number
+}
+
+function buildMarketFilter(f: MarketFilters): string {
+  const parts = ["status = 'on_sale'"]
+  if (f.keyword) {
+    const kw = f.keyword.replace(/["']/g, '')
+    if (kw) parts.push(`(title ~ '${kw}' || description ~ '${kw}')`)
+  }
+  if (f.categoryId) parts.push(`category = '${f.categoryId}'`)
+  if (f.condition && f.condition !== 'all') {
+    parts.push(`condition = '${f.condition}'`)
+  }
+  if (f.minPrice !== undefined && !Number.isNaN(f.minPrice)) {
+    parts.push(`price >= ${f.minPrice}`)
+  }
+  if (f.maxPrice !== undefined && !Number.isNaN(f.maxPrice)) {
+    parts.push(`price <= ${f.maxPrice}`)
+  }
+  return parts.join(' && ')
+}
+
+const SORT_MAP: Record<string, string> = {
+  newest: '-created',
+  price_asc: 'price',
+  price_desc: '-price',
+  popular: '-views',
+}
+
+export const PAGE_SIZE = 12
+
+export function useMarketItems(filters: MarketFilters) {
+  return useQuery({
+    queryKey: ['market-items', filters],
+    queryFn: async () =>
+      pb.collection('items').getList<ExpandItemSeller>(
+        filters.page ?? 1,
+        PAGE_SIZE,
+        {
+          filter: buildMarketFilter(filters),
+          sort: SORT_MAP[filters.sort ?? 'newest'],
+          expand: 'seller,category',
+        }
+      ),
+  })
+}
+
+// ---------------------------------------------------------------------------
+// 商品详情
+// ---------------------------------------------------------------------------
+
+export function useItem(id: string) {
+  return useQuery({
+    queryKey: ['item', id],
+    queryFn: async () =>
+      pb.collection('items').getOne<ExpandItemSeller>(id, {
+        expand: 'seller,category',
+      }),
+    retry: 1,
+  })
+}
+
+/** 记录浏览量（乐观，失败不提示） */
+export function useTrackView(id: string) {
+  return useMutation({
+    mutationFn: async () => {
+      const item = await pb.collection('items').getOne<ItemsRecord>(id)
+      return pb.collection('items').update<ItemsRecord>(id, {
+        views: (item.views ?? 0) + 1,
+      })
+    },
+  })
+}
+
+// ---------------------------------------------------------------------------
+// 收藏
+// ---------------------------------------------------------------------------
+
+export function useMyFavoriteIds() {
+  return useQuery({
+    queryKey: ['my-favorite-ids'],
+    queryFn: async () => {
+      const recs = await pb
+        .collection('favorites')
+        .getFullList<FavoritesRecord>({
+          filter: `user = '${pb.authStore.record?.id}'`,
+          fields: 'id,item',
+        })
+      return new Set(recs.map((r) => r.item))
+    },
+  })
+}
+
+export function useToggleFavorite() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      itemId,
+      favorited,
+    }: {
+      itemId: string
+      favorited: boolean
+    }) => {
+      const userId = pb.authStore.record?.id as string
+      if (favorited) {
+        const existing = await pb
+          .collection('favorites')
+          .getFirstListItem<FavoritesRecord>(
+            `user = '${userId}' && item = '${itemId}'`
+          )
+          await pb.collection('favorites').delete(existing.id)
+        return { favorited: false }
+      }
+      await pb.collection('favorites').create({ user: userId, item: itemId })
+      return { favorited: true }
+    },
+    onSuccess: (res) => {
+      toast.success(res.favorited ? '已加入收藏' : '已取消收藏')
+      qc.invalidateQueries({ queryKey: ['my-favorite-ids'] })
+      qc.invalidateQueries({ queryKey: ['my-favorites'] })
+    },
+    onError: () => toast.error('操作失败，请重试'),
+  })
+}
+
+export function useMyFavorites() {
+  return useQuery({
+    queryKey: ['my-favorites'],
+    queryFn: async () =>
+      pb.collection('favorites').getList<ExpandFavoriteItem>(1, 60, {
+        filter: `user = '${pb.authStore.record?.id}'`,
+        sort: '-created',
+        expand: 'item,item.seller,item.category',
+      }),
+  })
+}
+
+// ---------------------------------------------------------------------------
+// 我的发布
+// ---------------------------------------------------------------------------
+
+export function useMyItems() {
+  return useQuery({
+    queryKey: ['my-items'],
+    queryFn: async () =>
+      pb.collection('items').getFullList<ExpandItemSeller>({
+        filter: `seller = '${pb.authStore.record?.id}'`,
+        sort: '-created',
+        expand: 'category',
+      }),
+  })
+}
+
+export function useDeleteItem() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => pb.collection('items').delete(id),
+    onSuccess: () => {
+      toast.success('商品已删除')
+      qc.invalidateQueries({ queryKey: ['my-items'] })
+      qc.invalidateQueries({ queryKey: ['market-items'] })
+    },
+    onError: () => toast.error('删除失败，请重试'),
+  })
+}
+
+export function useUpdateItemStatus() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      id,
+      status,
+    }: {
+      id: string
+      status: ItemsRecord['status']
+    }) => pb.collection('items').update(id, { status }),
+    onSuccess: () => {
+      toast.success('状态已更新')
+      qc.invalidateQueries({ queryKey: ['my-items'] })
+      qc.invalidateQueries({ queryKey: ['market-items'] })
+      qc.invalidateQueries({ queryKey: ['item'] })
+    },
+    onError: () => toast.error('操作失败，请重试'),
+  })
+}
+
+// ---------------------------------------------------------------------------
+// 订单（交易）
+// ---------------------------------------------------------------------------
+
+export function useCreateOrder() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      item,
+      message,
+    }: {
+      item: ExpandItemSeller
+      message: string
+    }) => {
+      return pb.collection('orders').create({
+        item: item.id,
+        buyer: pb.authStore.record?.id,
+        seller: item.seller,
+        price: item.price,
+        message,
+        status: 'pending',
+      })
+    },
+    onSuccess: () => {
+      toast.success('已向卖家发送购买意向，请在「我的交易」中查看进展')
+      qc.invalidateQueries({ queryKey: ['my-orders'] })
+    },
+    onError: (err: unknown) => {
+      const msg = String((err as { message?: string })?.message ?? '')
+      if (msg.includes('unique') || msg.includes('already')) {
+        toast.error('你已经下过意向单了')
+      } else {
+        toast.error('下单失败，请重试')
+      }
+    },
+  })
+}
+
+export function useMyOrders() {
+  return useQuery({
+    queryKey: ['my-orders'],
+    queryFn: async () => {
+      const uid = pb.authStore.record?.id
+      return pb.collection('orders').getList<ExpandOrderRelations>(1, 60, {
+        filter: `buyer = '${uid}' || seller = '${uid}'`,
+        sort: '-created',
+        expand: 'item,item.seller,item.category,buyer,seller',
+      })
+    },
+  })
+}
+
+export function useUpdateOrderStatus() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      order,
+      status,
+      itemId,
+      itemStatus,
+    }: {
+      order: ExpandOrderRelations
+      status: OrderStatus
+      itemId: string
+      itemStatus?: ItemsRecord['status']
+    }) => {
+      await pb.collection('orders').update(order.id, { status })
+      if (itemStatus) {
+        await pb.collection('items').update(itemId, { status: itemStatus })
+      }
+    },
+    onSuccess: (_d, variables) => {
+      const labels: Record<OrderStatus, string> = {
+        pending: '待处理',
+        accepted: '已接受',
+        completed: '已完成',
+        cancelled: '已取消',
+      }
+      toast.success(`订单已${labels[variables.status]}`)
+      qc.invalidateQueries({ queryKey: ['my-orders'] })
+      qc.invalidateQueries({ queryKey: ['my-items'] })
+      qc.invalidateQueries({ queryKey: ['market-items'] })
+    },
+    onError: () => toast.error('操作失败，请重试'),
+  })
+}
+
+// ---------------------------------------------------------------------------
+// 用户
+// ---------------------------------------------------------------------------
+
+export function useUser(id: string | undefined) {
+  return useQuery({
+    queryKey: ['user', id],
+    queryFn: async () =>
+      pb.collection('users').getOne<UsersRecord>(id as string),
+    enabled: !!id,
+  })
+}

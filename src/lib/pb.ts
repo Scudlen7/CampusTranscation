@@ -1,0 +1,173 @@
+import PocketBase, { type RecordModel } from 'pocketbase'
+
+const PB_URL = import.meta.env.VITE_POCKETBASE_URL || 'http://127.0.0.1:8090'
+
+export const pb = new PocketBase(PB_URL)
+pb.autoCancellation(false)
+
+// ---------------------------------------------------------------------------
+// 类型定义（与 server/pb_migrations 中的集合结构对应）
+// ---------------------------------------------------------------------------
+
+export interface UsersRecord {
+  id: string
+  email: string
+  name: string
+  nickname: string
+  phone: string
+  wechat: string
+  campus: string
+  bio: string
+  avatar: string
+  created: string
+  updated: string
+}
+
+export interface CategoryRecord {
+  id: string
+  name: string
+  slug: string
+  sort: number
+}
+
+export const ITEM_STATUSES = ['on_sale', 'reserved', 'sold', 'off_shelf'] as const
+export type ItemStatus = (typeof ITEM_STATUSES)[number]
+
+export const ITEM_STATUS_LABELS: Record<ItemStatus, string> = {
+  on_sale: '在售',
+  reserved: '已预订',
+  sold: '已售出',
+  off_shelf: '已下架',
+}
+
+export const ITEM_CONDITIONS = [
+  '全新',
+  '几乎全新',
+  '轻微使用痕迹',
+  '明显使用痕迹',
+] as const
+export type ItemCondition = (typeof ITEM_CONDITIONS)[number]
+
+export interface ItemsRecord {
+  id: string
+  title: string
+  description: string
+  price: number
+  originalPrice: number
+  condition: ItemCondition
+  category: string // categories collection id
+  seller: string // users collection id
+  images: string[]
+  location: string
+  status: ItemStatus
+  views: number
+  created: string
+  updated: string
+}
+
+export const ORDER_STATUSES = [
+  'pending',
+  'accepted',
+  'completed',
+  'cancelled',
+] as const
+export type OrderStatus = (typeof ORDER_STATUSES)[number]
+
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  pending: '待处理',
+  accepted: '已接受',
+  completed: '已完成',
+  cancelled: '已取消',
+}
+
+export interface OrdersRecord {
+  id: string
+  item: string
+  buyer: string
+  seller: string
+  price: number
+  message: string
+  status: OrderStatus
+  created: string
+  updated: string
+}
+
+export interface FavoritesRecord {
+  id: string
+  user: string
+  item: string
+  created: string
+}
+
+export type ExpandItemSeller = ItemsRecord & {
+  expand: { seller?: UsersRecord; category?: CategoryRecord }
+}
+export type ExpandOrderRelations = OrdersRecord & {
+  expand: { item?: ItemsRecord; buyer?: UsersRecord; seller?: UsersRecord }
+}
+export type ExpandFavoriteItem = FavoritesRecord & {
+  expand: { item?: ExpandItemSeller }
+}
+
+export type PbRecord = RecordModel
+
+// ---------------------------------------------------------------------------
+// 工具函数
+// ---------------------------------------------------------------------------
+
+/** 获取文件完整 URL（带缩略图参数用于列表展示） */
+export function pbFileUrl(
+  record: { collectionId?: string; collectionName?: string; id: string },
+  filename: string,
+  opts?: { thumb?: string }
+): string {
+  return pb.files.getUrl(record, filename, { thumb: opts?.thumb })
+}
+
+/** 可用于展示用户信息的宽松结构（兼容 authStore.record / AuthUser） */
+type UserLike = {
+  nickname?: string
+  name?: string
+  email?: string
+  avatar?: string
+  id?: string
+} | null | undefined
+
+/** 头像 URL（带缩略图） */
+export function userAvatarUrl(user: UserLike): string | undefined {
+  if (!user?.avatar || !user?.id) return undefined
+  return pbFileUrl(
+    { id: user.id, collectionName: 'users' },
+    user.avatar,
+    { thumb: '100x100' }
+  )
+}
+
+/** 用户显示名：优先昵称 > 姓名 > 邮箱前缀 */
+export function userDisplayName(user: UserLike): string {
+  if (!user) return '未知用户'
+  return user.nickname || user.name || (user.email?.split('@')[0] ?? '同学')
+}
+
+/** 价格格式化：¥ + 千分位 */
+export function formatPrice(price: number): string {
+  if (Number.isInteger(price)) {
+    return `¥${price.toLocaleString('zh-CN')}`
+  }
+  return `¥${price.toLocaleString('zh-CN', { minimumFractionDigits: 1, maximumFractionDigits: 2 })}`
+}
+
+/** 相对时间 */
+export function timeAgo(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime()
+  const minutes = Math.floor(diff / 60000)
+  if (minutes < 1) return '刚刚'
+  if (minutes < 60) return `${minutes}分钟前`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}小时前`
+  const days = Math.floor(hours / 24)
+  if (days < 30) return `${days}天前`
+  const months = Math.floor(days / 30)
+  if (months < 12) return `${months}个月前`
+  return `${Math.floor(months / 12)}年前`
+}

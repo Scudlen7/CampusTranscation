@@ -1,0 +1,496 @@
+/**
+ * 校园二手交易平台 — 种子数据脚本
+ * 用法: node server/scripts/seed.mjs
+ * 前置: pocketbase serve 已启动 (127.0.0.1:8090)
+ */
+const BASE = 'http://127.0.0.1:8090'
+const SUPERUSER_EMAIL = 'admin@campus.test'
+const SUPERUSER_PASS = 'CampusAdmin2026!'
+const TEST_USER_PASS = 'Test123456!'
+
+let TOKEN = ''
+
+async function api(path, { method = 'GET', body, formData } = {}) {
+  const headers = {}
+  if (TOKEN) headers.Authorization = TOKEN
+  let payload
+  if (formData) {
+    payload = formData
+  } else if (body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    payload = JSON.stringify(body)
+  }
+  const res = await fetch(`${BASE}${path}`, {
+    method,
+    headers,
+    body: payload,
+  })
+  const text = await res.text()
+  let json
+  try {
+    json = JSON.parse(text)
+  } catch {
+    json = text
+  }
+  if (!res.ok) {
+    throw new Error(`${method} ${path} -> ${res.status}: ${text.slice(0, 300)}`)
+  }
+  return json
+}
+
+async function fetchImage(seed, w = 640, h = 480) {
+  try {
+    const res = await fetch(
+      `https://picsum.photos/seed/${seed}/${w}/${h}`,
+      { redirect: 'follow', signal: AbortSignal.timeout(20000) }
+    )
+    if (!res.ok) return null
+    const buf = await res.arrayBuffer()
+    if (buf.byteLength < 1000) return null
+    return new Blob([buf], { type: 'image/jpeg' })
+  } catch {
+    return null
+  }
+}
+
+function imageFormData(fields, images) {
+  const fd = new FormData()
+  for (const [k, v] of Object.entries(fields)) {
+    if (v !== undefined && v !== null) fd.append(k, String(v))
+  }
+  images.forEach((blob, i) => {
+    if (blob) fd.append('images', blob, `img${i}.jpg`)
+  })
+  return fd
+}
+
+async function main() {
+  console.log('>> 认证超级用户...')
+  const auth = await api('/api/collections/_superusers/auth-with-password', {
+    method: 'POST',
+    body: { identity: SUPERUSER_EMAIL, password: SUPERUSER_PASS },
+  })
+  TOKEN = auth.token
+
+  // ---------- 分类 ----------
+  console.log('>> 创建分类...')
+  const categoryDefs = [
+    { name: '教材书籍', slug: 'books', sort: 1 },
+    { name: '数码电子', slug: 'electronics', sort: 2 },
+    { name: '生活用品', slug: 'daily', sort: 3 },
+    { name: '运动健身', slug: 'sports', sort: 4 },
+    { name: '服饰鞋包', slug: 'fashion', sort: 5 },
+    { name: '乐器文创', slug: 'music-art', sort: 6 },
+    { name: '美妆个护', slug: 'beauty', sort: 7 },
+    { name: '其他', slug: 'others', sort: 8 },
+  ]
+  const existingCats = await api('/api/collections/categories/records', {
+    method: 'GET',
+  })
+  const categories = {}
+  if (existingCats.totalItems === 0) {
+    for (const c of categoryDefs) {
+      const rec = await api('/api/collections/categories/records', {
+        method: 'POST',
+        body: c,
+      })
+      categories[c.slug] = rec.id
+    }
+  } else {
+    for (const c of existingCats.items) categories[c.slug] = c.id
+  }
+  console.log('   分类就绪:', Object.keys(categories).join(', '))
+
+  // ---------- 用户 ----------
+  console.log('>> 创建测试用户...')
+  const userDefs = [
+    {
+      email: 'xiaoyu@campus.test',
+      name: '小鱼',
+      nickname: '小鱼爱自习',
+      campus: '东校区',
+      phone: '13800000001',
+      wechat: 'xiaoyu01',
+      bio: '大四毕业清仓，都是自用好物，可小刀~',
+    },
+    {
+      email: 'chen@campus.test',
+      name: '陈同学',
+      nickname: '阿陈不熬夜',
+      campus: '西校区',
+      phone: '13800000002',
+      wechat: 'chen02',
+      bio: '大二计科，出一些闲置数码。',
+    },
+    {
+      email: 'lihua@campus.test',
+      name: '李华',
+      nickname: '李华本华',
+      campus: '南校区',
+      phone: '13800000003',
+      wechat: 'lihua03',
+      bio: '英语专业，书籍多，欢迎来淘。',
+    },
+    {
+      email: 'zhang@campus.test',
+      name: '张同学',
+      nickname: '老张健身房',
+      campus: '东校区',
+      phone: '13800000004',
+      wechat: 'zhang04',
+      bio: '健身三年，器材低价转。',
+    },
+    {
+      email: 'demo@campus.test',
+      name: '演示账号',
+      nickname: '校园淘客',
+      campus: '东校区',
+      phone: '13800000005',
+      wechat: 'demo05',
+      bio: '这是演示账号，密码 Test123456!',
+    },
+  ]
+  const users = {}
+  for (const u of userDefs) {
+    let rec
+    try {
+      rec = await api('/api/collections/users/records', {
+        method: 'POST',
+        body: {
+          ...u,
+          password: TEST_USER_PASS,
+          passwordConfirm: TEST_USER_PASS,
+          verified: true,
+        },
+      })
+      console.log(`   + ${u.email}`)
+    } catch (e) {
+      // 已存在则查找
+      const found = await api(
+        `/api/collections/users/records?filter=(email='${u.email}')`
+      )
+      if (found.items.length > 0) rec = found.items[0]
+      else throw e
+    }
+    // avatar
+    const av = await fetchImage(`avatar-${u.email}`, 200, 200)
+    if (av) {
+      const fd = new FormData()
+      fd.append('avatar', av, 'avatar.jpg')
+      await api(`/api/collections/users/records/${rec.id}`, {
+        method: 'PATCH',
+        formData: fd,
+      })
+    }
+    users[u.email] = rec.id
+  }
+
+  // ---------- 商品 ----------
+  console.log('>> 创建商品...')
+  const itemDefs = [
+    {
+      title: '考研数学复习全书（数一）2026版',
+      description:
+        '考研上岸了，全书九成新，无笔记无划线。配套660题一起送（有少量铅笔笔记可擦）。自提可小刀。',
+      price: 35,
+      originalPrice: 98,
+      condition: '几乎全新',
+      category: 'books',
+      seller: 'xiaoyu@campus.test',
+      location: '东区宿舍6栋',
+      images: 2,
+    },
+    {
+      title: 'Kindle Paperwhite 4 8G 墨水屏阅读器',
+      description:
+        '用了两年，屏幕无划痕，电池健康。带原装保护套和数据线。宿舍熄灯后看小说神器，毕业带不走了。',
+      price: 320,
+      originalPrice: 998,
+      condition: '轻微使用痕迹',
+      category: 'electronics',
+      seller: 'xiaoyu@campus.test',
+      location: '东区宿舍6栋',
+      images: 3,
+    },
+    {
+      title: '小米米家台灯 Pro',
+      description: '国AA级照度，无频闪，学习护眼。功能一切正常，附原装电源。',
+      price: 89,
+      originalPrice: 199,
+      condition: '轻微使用痕迹',
+      category: 'daily',
+      seller: 'xiaoyu@campus.test',
+      location: '东区宿舍6栋',
+      images: 1,
+    },
+    {
+      title: 'C语言程序设计（第五版）谭浩强',
+      description: '计算机必修教材，八成新，目录页有点折角，正文干净。配套习题解答一起出。',
+      price: 15,
+      originalPrice: 45,
+      condition: '明显使用痕迹',
+      category: 'books',
+      seller: 'chen@campus.test',
+      location: '西校区紫荆公寓',
+      images: 1,
+    },
+    {
+      title: '罗技 G102 游戏鼠标',
+      description: '宿舍打游戏用的，微动正常，RGB灯效可自定义。送鼠标垫。换无线了所以出。',
+      price: 45,
+      originalPrice: 99,
+      condition: '轻微使用痕迹',
+      category: 'electronics',
+      seller: 'chen@campus.test',
+      location: '西校区紫荆公寓',
+      images: 2,
+    },
+    {
+      title: 'iPad 2021 第九代 64G WiFi版',
+      description: '上课记笔记用的，屏幕贴膜至今无划痕，边框有细微磕碰（图3）。含笔尖膜和清水套。电池健康度89%。',
+      price: 1350,
+      originalPrice: 2499,
+      condition: '轻微使用痕迹',
+      category: 'electronics',
+      seller: 'chen@campus.test',
+      location: '西校区紫荆公寓',
+      images: 3,
+    },
+    {
+      title: '英语专业八级真题套卷（近10年）',
+      description: '备考专八用的，做了前两套有笔记，其余全新。附星火词汇手册。',
+      price: 25,
+      originalPrice: 68,
+      condition: '明显使用痕迹',
+      category: 'books',
+      seller: 'lihua@campus.test',
+      location: '南校区书香园',
+      images: 1,
+    },
+    {
+      title: '四六级真题试卷（含23年12月卷）全新未拆',
+      description: '买多了两套，全新塑封未拆，25年12月考试可用。拍下自取或放宿管处。',
+      price: 18,
+      originalPrice: 42,
+      condition: '全新',
+      category: 'books',
+      seller: 'lihua@campus.test',
+      location: '南校区书香园',
+      images: 2,
+    },
+    {
+      title: '尤尼克斯羽毛球拍 天斧88D Pro 4U',
+      description: '打了半年，拍框无磕碰，磅数26。送的拍套有点旧。急着回血，诚心来。',
+      price: 620,
+      originalPrice: 1480,
+      condition: '轻微使用痕迹',
+      category: 'sports',
+      seller: 'zhang@campus.test',
+      location: '东校区体育馆旁',
+      images: 2,
+    },
+    {
+      title: '可调节哑铃一对 20kg',
+      description: '宿舍健身用的，包胶不伤地板。毕业出，仅自提（挺沉的），东校区可送。',
+      price: 120,
+      originalPrice: 299,
+      condition: '轻微使用痕迹',
+      category: 'sports',
+      seller: 'zhang@campus.test',
+      location: '东区宿舍9栋',
+      images: 1,
+    },
+    {
+      title: '瑜伽垫 TPE加厚防滑',
+      description: '跟练keep用的，已消毒清洗，卷起来无裂缝。附背带。',
+      price: 30,
+      originalPrice: 79,
+      condition: '几乎全新',
+      category: 'sports',
+      seller: 'zhang@campus.test',
+      location: '东区宿舍9栋',
+      images: 1,
+    },
+    {
+      title: '北面羽绒服 男款黑色 L码',
+      description: '去年冬天买的，洗过一次收纳很好，无破损无起球。身高175-180合适。',
+      price: 380,
+      originalPrice: 1280,
+      condition: '几乎全新',
+      category: 'fashion',
+      seller: 'xiaoyu@campus.test',
+      location: '东区宿舍6栋',
+      images: 2,
+    },
+    {
+      title: '雅马哈 F310 民谣吉他 + 琴包变调夹',
+      description: '社团退了不弹了。音准没问题，面板有一处小掉漆（图2）。全套带走。',
+      price: 450,
+      originalPrice: 999,
+      condition: '明显使用痕迹',
+      category: 'music-art',
+      seller: 'lihua@campus.test',
+      location: '南校区书香园',
+      images: 3,
+    },
+    {
+      title: '英雄钢笔 礼盒装 1001',
+      description: '考研上岸奖励自己买的，用了不到一支墨囊，附两瓶墨水。适合练字。',
+      price: 55,
+      originalPrice: 128,
+      condition: '几乎全新',
+      category: 'music-art',
+      seller: 'xiaoyu@campus.test',
+      location: '东区宿舍6栋',
+      images: 1,
+    },
+    {
+      title: '宿舍小冰箱 10L 迷你静音',
+      description: '夏天囤酸奶冰可乐神器，制冷正常噪音小。毕业带不走，痛出。仅自提。',
+      price: 150,
+      originalPrice: 399,
+      condition: '轻微使用痕迹',
+      category: 'daily',
+      seller: 'xiaoyu@campus.test',
+      location: '东区宿舍6栋',
+      images: 2,
+    },
+    {
+      title: '欧莱雅男士洗面奶 全新100ml',
+      description: '囤多了，全新未拆封，日期到2028年。低价转。',
+      price: 25,
+      originalPrice: 59,
+      condition: '全新',
+      category: 'beauty',
+      seller: 'chen@campus.test',
+      location: '西校区紫荆公寓',
+      images: 1,
+    },
+    {
+      title: '捷安特 ATX610 山地自行车 26寸',
+      description: '大二买的通勤用，前后刹换过新的，链条上过油。毕业出，送车锁和打气筒。自提可试骑。',
+      price: 400,
+      originalPrice: 1398,
+      condition: '明显使用痕迹',
+      category: 'others',
+      seller: 'zhang@campus.test',
+      location: '东区车棚',
+      images: 2,
+    },
+    {
+      title: '宿舍落地衣架 三杆加固款',
+      description: '搬家出。承重好不晃，已拆好方便搬运。西校区面交。',
+      price: 35,
+      originalPrice: 89,
+      condition: '轻微使用痕迹',
+      category: 'daily',
+      seller: 'chen@campus.test',
+      location: '西校区紫荆公寓',
+      images: 1,
+    },
+    {
+      title: '舒尔蓝牙耳机 拆封试听一次',
+      description: '双十一凑单买的，试听一次不合适耳型，全新成色。发票还在。',
+      price: 210,
+      originalPrice: 349,
+      condition: '几乎全新',
+      category: 'electronics',
+      seller: 'lihua@campus.test',
+      location: '南校区书香园',
+      images: 1,
+    },
+  ]
+
+  const existingItems = await api('/api/collections/items/records', {
+    method: 'GET',
+  })
+  const createdItems = []
+  if (existingItems.totalItems === 0) {
+    let n = 0
+    for (const def of itemDefs) {
+      n += 1
+      const imgs = []
+      for (let i = 0; i < def.images; i++) {
+        const blob = await fetchImage(`item-${n}-${i}`)
+        imgs.push(blob)
+      }
+      const rec = await api('/api/collections/items/records', {
+        method: 'POST',
+        formData: imageFormData(
+          {
+            title: def.title,
+            description: def.description,
+            price: def.price,
+            originalPrice: def.originalPrice,
+            condition: def.condition,
+            category: categories[def.category],
+            seller: users[def.seller],
+            location: def.location,
+            status: 'on_sale',
+            views: Math.floor(Math.random() * 300) + 12,
+          },
+          imgs
+        ),
+      })
+      createdItems.push({ id: rec.id, ...def, sellerId: users[def.seller] })
+      process.stdout.write(`   + ${def.title}\n`)
+    }
+  } else {
+    for (const it of existingItems.items) {
+      createdItems.push({
+        id: it.id,
+        title: it.title,
+        category: Object.keys(categories).find(
+          (k) => categories[k] === it.category
+        ),
+        sellerId: it.seller,
+      })
+    }
+  }
+
+  // ---------- 收藏 & 订单（演示数据） ----------
+  if (createdItems.length > 0) {
+    const demoUserId = users['demo@campus.test']
+    console.log('>> 创建演示收藏与订单...')
+    for (const target of createdItems.slice(0, 3)) {
+      if (target.sellerId === demoUserId) continue
+      try {
+        await api('/api/collections/favorites/records', {
+          method: 'POST',
+          body: { user: demoUserId, item: target.id },
+        })
+      } catch {
+        /* 已存在 */
+      }
+    }
+    const orderTarget = createdItems.find(
+      (i) => i.sellerId && i.sellerId !== demoUserId
+    )
+    if (orderTarget) {
+      try {
+        await api('/api/collections/orders/records', {
+          method: 'POST',
+          body: {
+            item: orderTarget.id,
+            buyer: demoUserId,
+            seller: orderTarget.sellerId,
+            price: orderTarget.price,
+            message: '同学你好，我想要这个，今晚可以东区食堂门口面交吗？',
+            status: 'pending',
+          },
+        })
+      } catch {
+        /* 已存在 */
+      }
+    }
+  }
+
+  console.log('\n✅ Seed 完成!')
+  console.log('   演示账号: demo@campus.test / Test123456!')
+  console.log(`   用户 ${Object.keys(users).length} 个, 商品 ${createdItems.length} 件`)
+}
+
+main().catch((e) => {
+  console.error('❌ Seed 失败:', e.message)
+  process.exit(1)
+})
