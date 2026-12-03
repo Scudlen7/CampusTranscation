@@ -403,7 +403,7 @@ export function ItemForm({ itemId }: { itemId?: string }) {
                     <FormLabel>交易位置（选填）</FormLabel>
                     <FormControl>
                       <Input
-                        placeholder='例如：东区宿舍6栋'
+                        placeholder='例如：中北5舍 / 秋林阁食堂门口'
                         maxLength={100}
                         {...field}
                       />

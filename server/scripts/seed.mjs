@@ -210,7 +210,7 @@ async function main() {
       condition: '几乎全新',
       category: 'books',
       seller: SELLER_EMAIL,
-      location: '东区宿舍6栋',
+      location: '中北5舍',
       images: 2,
     },
     {
@@ -222,7 +222,7 @@ async function main() {
       condition: '轻微使用痕迹',
       category: 'electronics',
       seller: SELLER_EMAIL,
-      location: '东区宿舍6栋',
+      location: '中北5舍',
       images: 3,
     },
     {
@@ -233,7 +233,7 @@ async function main() {
       condition: '轻微使用痕迹',
       category: 'daily',
       seller: SELLER_EMAIL,
-      location: '东区宿舍6栋',
+      location: '中北5舍',
       images: 1,
     },
     {
@@ -244,7 +244,7 @@ async function main() {
       condition: '明显使用痕迹',
       category: 'books',
       seller: 'chen@campus.test',
-      location: '闵行校区紫荆公寓',
+      location: '剑川路学生公寓15号楼',
       images: 1,
     },
     {
@@ -255,7 +255,7 @@ async function main() {
       condition: '轻微使用痕迹',
       category: 'electronics',
       seller: 'chen@campus.test',
-      location: '闵行校区紫荆公寓',
+      location: '剑川路学生公寓15号楼',
       images: 2,
     },
     {
@@ -266,7 +266,7 @@ async function main() {
       condition: '轻微使用痕迹',
       category: 'electronics',
       seller: 'chen@campus.test',
-      location: '闵行校区紫荆公寓',
+      location: '剑川路学生公寓15号楼',
       images: 3,
     },
     {
@@ -277,7 +277,7 @@ async function main() {
       condition: '明显使用痕迹',
       category: 'books',
       seller: 'lihua@campus.test',
-      location: '滴水湖校区书香园',
+      location: '滴水湖校区研究生公寓',
       images: 1,
     },
     {
@@ -288,7 +288,7 @@ async function main() {
       condition: '全新',
       category: 'books',
       seller: 'lihua@campus.test',
-      location: '滴水湖校区书香园',
+      location: '滴水湖校区研究生公寓',
       images: 2,
     },
     {
@@ -310,7 +310,7 @@ async function main() {
       condition: '轻微使用痕迹',
       category: 'sports',
       seller: 'zhang@campus.test',
-      location: '东区宿舍9栋',
+      location: '中北18舍',
       images: 1,
     },
     {
@@ -321,7 +321,7 @@ async function main() {
       condition: '几乎全新',
       category: 'sports',
       seller: 'zhang@campus.test',
-      location: '东区宿舍9栋',
+      location: '中北18舍',
       images: 1,
     },
     {
@@ -332,7 +332,7 @@ async function main() {
       condition: '几乎全新',
       category: 'fashion',
       seller: SELLER_EMAIL,
-      location: '东区宿舍6栋',
+      location: '中北5舍',
       images: 2,
     },
     {
@@ -343,7 +343,7 @@ async function main() {
       condition: '明显使用痕迹',
       category: 'music-art',
       seller: 'lihua@campus.test',
-      location: '滴水湖校区书香园',
+      location: '滴水湖校区研究生公寓',
       images: 3,
     },
     {
@@ -354,7 +354,7 @@ async function main() {
       condition: '几乎全新',
       category: 'music-art',
       seller: SELLER_EMAIL,
-      location: '东区宿舍6栋',
+      location: '中北5舍',
       images: 1,
     },
     {
@@ -365,7 +365,7 @@ async function main() {
       condition: '轻微使用痕迹',
       category: 'daily',
       seller: SELLER_EMAIL,
-      location: '东区宿舍6栋',
+      location: '中北5舍',
       images: 2,
     },
     {
@@ -376,7 +376,7 @@ async function main() {
       condition: '全新',
       category: 'beauty',
       seller: 'chen@campus.test',
-      location: '闵行校区紫荆公寓',
+      location: '剑川路学生公寓15号楼',
       images: 1,
     },
     {
@@ -387,18 +387,18 @@ async function main() {
       condition: '明显使用痕迹',
       category: 'others',
       seller: 'zhang@campus.test',
-      location: '东区车棚',
+      location: '中山北路3663号校门车棚',
       images: 2,
     },
     {
       title: '宿舍落地衣架 三杆加固款',
-      description: '搬家出。承重好不晃，已拆好方便搬运。闵行校区面交。',
+      description: '搬家出。承重好不晃，已拆好方便搬运。闵行校区剑川路公寓面交。',
       price: 35,
       originalPrice: 89,
       condition: '轻微使用痕迹',
       category: 'daily',
       seller: 'chen@campus.test',
-      location: '闵行校区紫荆公寓',
+      location: '剑川路学生公寓15号楼',
       images: 1,
     },
     {
@@ -409,7 +409,7 @@ async function main() {
       condition: '几乎全新',
       category: 'electronics',
       seller: 'lihua@campus.test',
-      location: '滴水湖校区书香园',
+      location: '滴水湖校区研究生公寓',
       images: 1,
     },
   ]
@@ -472,7 +472,7 @@ async function main() {
         buyer,
         seller: orderTarget.seller,
         price: orderTarget.price,
-        message: '同学你好，我想要这个，今晚可以东区食堂门口面交吗？',
+        message: '同学你好，我想要这个，今晚可以丽娃食堂门口面交吗？',
         status: 'pending',
       },
     })
