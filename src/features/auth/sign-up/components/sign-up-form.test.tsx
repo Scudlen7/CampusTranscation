@@ -17,7 +17,11 @@ const mocks = vi.hoisted(() => ({
   success: vi.fn(),
 }))
 vi.mock('sonner', () => ({ toast: { success: mocks.success } }))
-vi.mock('@/lib/pb', () => ({ pb: { collection: () => mocks } }))
+// 表单从 @/lib/pb 引入校区常量，mock 中需一并提供
+vi.mock('@/lib/pb', () => ({
+  CAMPUSES: ['普陀校区', '闵行校区', '滴水湖校区'],
+  pb: { collection: () => mocks },
+}))
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
   useNavigate: () => mocks.navigate,

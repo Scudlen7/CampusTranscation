@@ -73,13 +73,13 @@ const SORT_MAP: Record<string, string> = {
 
 export const PAGE_SIZE = 12
 
-export function useMarketItems(filters: MarketFilters) {
+export function useMarketItems(filters: MarketFilters, pageSize = PAGE_SIZE) {
   return useQuery({
-    queryKey: ['market-items', filters],
+    queryKey: ['market-items', filters, pageSize],
     queryFn: async () =>
       pb
         .collection('items')
-        .getList<ExpandItemSeller>(filters.page ?? 1, PAGE_SIZE, {
+        .getList<ExpandItemSeller>(filters.page ?? 1, pageSize, {
           filter: buildMarketFilter(filters),
           sort: SORT_MAP[filters.sort ?? 'newest'],
           expand: 'category',

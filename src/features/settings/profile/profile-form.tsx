@@ -2,10 +2,10 @@ import { useRef, useState } from 'react'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQueryClient } from '@tanstack/react-query'
 import { Camera, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { useQueryClient } from '@tanstack/react-query'
-import { pb, userAvatarUrl, type UsersRecord } from '@/lib/pb'
+import { CAMPUSES, pb, userAvatarUrl, type UsersRecord } from '@/lib/pb'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
@@ -28,12 +28,9 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 
 const profileFormSchema = z.object({
-  nickname: z
-    .string()
-    .min(1, '请输入昵称')
-    .max(30, '昵称最多 30 个字符'),
+  nickname: z.string().min(1, '请输入昵称').max(30, '昵称最多 30 个字符'),
   name: z.string().max(30, '姓名最多 30 个字符').optional(),
-  campus: z.enum(['东校区', '西校区', '南校区']),
+  campus: z.enum(CAMPUSES),
   phone: z
     .string()
     .max(20, '电话最多 20 个字符')
@@ -56,7 +53,7 @@ export function ProfileForm() {
     defaultValues: {
       nickname: user?.nickname ?? '',
       name: user?.name ?? '',
-      campus: (user?.campus as ProfileFormValues['campus']) ?? '东校区',
+      campus: (user?.campus as ProfileFormValues['campus']) ?? CAMPUSES[0],
       phone: user?.phone ?? '',
       wechat: user?.wechat ?? '',
       bio: user?.bio ?? '',
@@ -123,7 +120,7 @@ export function ProfileForm() {
             <button
               type='button'
               onClick={() => avatarInputRef.current?.click()}
-              className='absolute -bottom-1 -end-1 flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground shadow hover:opacity-90'
+              className='absolute -end-1 -bottom-1 flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground shadow hover:opacity-90'
               aria-label='更换头像'
             >
               {uploading ? (
@@ -161,9 +158,7 @@ export function ProfileForm() {
                 <FormControl>
                   <Input placeholder='展示给其他同学' {...field} />
                 </FormControl>
-                <FormDescription>
-                  买家和卖家都会看到这个昵称
-                </FormDescription>
+                <FormDescription>买家和卖家都会看到这个昵称</FormDescription>
                 <FormMessage />
               </FormItem>
             )}
@@ -196,9 +191,11 @@ export function ProfileForm() {
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
-                  <SelectItem value='东校区'>东校区</SelectItem>
-                  <SelectItem value='西校区'>西校区</SelectItem>
-                  <SelectItem value='南校区'>南校区</SelectItem>
+                  {CAMPUSES.map((campus) => (
+                    <SelectItem key={campus} value={campus}>
+                      {campus}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
               <FormMessage />

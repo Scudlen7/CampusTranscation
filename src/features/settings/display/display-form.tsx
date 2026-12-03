@@ -1,121 +1,85 @@
-import { z } from 'zod'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { showSubmittedData } from '@/lib/show-submitted-data'
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
+import { toast } from 'sonner'
 import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
-
-const items = [
-  {
-    id: 'recents',
-    label: 'Recents',
-  },
-  {
-    id: 'home',
-    label: 'Home',
-  },
-  {
-    id: 'applications',
-    label: 'Applications',
-  },
-  {
-    id: 'desktop',
-    label: 'Desktop',
-  },
-  {
-    id: 'downloads',
-    label: 'Downloads',
-  },
-  {
-    id: 'documents',
-    label: 'Documents',
-  },
-] as const
-
-const displayFormSchema = z.object({
-  items: z.array(z.string()).refine((value) => value.some((item) => item), {
-    message: 'You have to select at least one item.',
-  }),
-})
-
-type DisplayFormValues = z.infer<typeof displayFormSchema>
-
-// This can come from your database or API.
-const defaultValues: Partial<DisplayFormValues> = {
-  items: ['recents', 'home'],
-}
+  MARKET_SORT_LABELS,
+  PAGE_SIZE_OPTIONS,
+  usePreferencesStore,
+  type MarketSort,
+} from '@/stores/preferences-store'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 export function DisplayForm() {
-  const form = useForm<DisplayFormValues>({
-    resolver: zodResolver(displayFormSchema),
-    defaultValues,
-  })
+  const pageSize = usePreferencesStore((s) => s.pageSize)
+  const defaultSort = usePreferencesStore((s) => s.defaultSort)
+  const setPageSize = usePreferencesStore((s) => s.setPageSize)
+  const setDefaultSort = usePreferencesStore((s) => s.setDefaultSort)
 
   return (
-    <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit((data) => showSubmittedData(data))}
-        className='space-y-8'
-      >
-        <FormField
-          control={form.control}
-          name='items'
-          render={() => (
-            <FormItem>
-              <div className='mb-4'>
-                <FormLabel className='text-base'>Sidebar</FormLabel>
-                <FormDescription>
-                  Select the items you want to display in the sidebar.
-                </FormDescription>
-              </div>
-              {items.map((item) => (
-                <FormField
-                  key={item.id}
-                  control={form.control}
-                  name='items'
-                  render={({ field }) => {
-                    return (
-                      <FormItem
-                        key={item.id}
-                        className='flex flex-row items-start'
-                      >
-                        <FormControl>
-                          <Checkbox
-                            checked={field.value?.includes(item.id)}
-                            onCheckedChange={(checked) => {
-                              return checked
-                                ? field.onChange([...field.value, item.id])
-                                : field.onChange(
-                                    field.value?.filter(
-                                      (value) => value !== item.id
-                                    )
-                                  )
-                            }}
-                          />
-                        </FormControl>
-                        <FormLabel className='font-normal'>
-                          {item.label}
-                        </FormLabel>
-                      </FormItem>
-                    )
-                  }}
-                />
-              ))}
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <Button type='submit'>Update display</Button>
-      </form>
-    </Form>
+    <div className='space-y-6'>
+      <div className='grid gap-2'>
+        <label htmlFor='pref-page-size' className='text-sm font-medium'>
+          市场每页显示
+        </label>
+        <Select
+          value={String(pageSize)}
+          onValueChange={(v) => {
+            setPageSize(Number(v))
+            toast.success(`已改为每页显示 ${v} 件商品`)
+          }}
+        >
+          <SelectTrigger id='pref-page-size' className='w-48'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {PAGE_SIZE_OPTIONS.map((n) => (
+              <SelectItem key={n} value={String(n)}>
+                每页 {n} 件
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className='text-sm text-muted-foreground'>
+          电脑上商品较多时可以调大，手机上建议保持 12 件
+        </p>
+      </div>
+
+      <div className='grid gap-2'>
+        <label htmlFor='pref-default-sort' className='text-sm font-medium'>
+          市场默认排序
+        </label>
+        <Select
+          value={defaultSort}
+          onValueChange={(v) => {
+            setDefaultSort(v as MarketSort)
+            toast.success(
+              `已改为默认按「${MARKET_SORT_LABELS[v as MarketSort]}」排序`
+            )
+          }}
+        >
+          <SelectTrigger id='pref-default-sort' className='w-48'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.keys(MARKET_SORT_LABELS) as MarketSort[]).map((key) => (
+              <SelectItem key={key} value={key}>
+                {MARKET_SORT_LABELS[key]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className='text-sm text-muted-foreground'>
+          进入市场页时的默认排序方式，浏览时仍可随时切换
+        </p>
+      </div>
+
+      <p className='text-xs text-muted-foreground'>
+        以上偏好保存在当前浏览器中，换设备后需要重新设置。
+      </p>
+    </div>
   )
 }

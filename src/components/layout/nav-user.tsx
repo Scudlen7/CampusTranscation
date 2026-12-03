@@ -8,9 +8,9 @@ import {
   Settings,
   ShoppingCart,
 } from 'lucide-react'
-import useDialogState from '@/hooks/use-dialog-state'
 import { useAuthStore } from '@/stores/auth-store'
 import { userAvatarUrl, userDisplayName } from '@/lib/pb'
+import useDialogState from '@/hooks/use-dialog-state'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
   DropdownMenu,

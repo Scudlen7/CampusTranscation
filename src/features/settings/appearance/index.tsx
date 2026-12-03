@@ -3,11 +3,7 @@ import { AppearanceForm } from './appearance-form'
 
 export function SettingsAppearance() {
   return (
-    <ContentSection
-      title='Appearance'
-      desc='Customize the appearance of the app. Automatically switch between day
-          and night themes.'
-    >
+    <ContentSection title='外观' desc='选择页面的主题与字体，保存后立即生效'>
       <AppearanceForm />
     </ContentSection>
   )

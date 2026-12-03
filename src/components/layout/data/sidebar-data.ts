@@ -1,9 +1,11 @@
 import {
+  Gift,
   Heart,
   Package,
   PackagePlus,
   Settings,
   ShoppingCart,
+  Sparkles,
   Store,
   UserCog,
 } from 'lucide-react'
@@ -24,6 +26,11 @@ export const sidebarData: SidebarData = {
           url: '/items/new',
           icon: PackagePlus,
         },
+        {
+          title: '许愿墙',
+          url: '/wishes',
+          icon: Sparkles,
+        },
       ],
     },
     {
@@ -43,6 +50,11 @@ export const sidebarData: SidebarData = {
           title: '我的交易',
           url: '/my/orders',
           icon: ShoppingCart,
+        },
+        {
+          title: '我的许愿',
+          url: '/my/wishes',
+          icon: Gift,
         },
       ],
     },

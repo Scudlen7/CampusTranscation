@@ -6,7 +6,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { Loader2, UserPlus } from 'lucide-react'
 import { ClientResponseError } from 'pocketbase'
 import { toast } from 'sonner'
-import { pb } from '@/lib/pb'
+import { CAMPUSES, pb } from '@/lib/pb'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
@@ -33,7 +33,7 @@ const formSchema = z
       error: (iss) => (iss.input === '' ? '请输入邮箱' : '邮箱格式不正确'),
     }),
     nickname: z.string().min(1, '请输入昵称').max(30, '昵称最多 30 个字符'),
-    campus: z.enum(['东校区', '西校区', '南校区'], {
+    campus: z.enum(CAMPUSES, {
       error: () => '请选择所在校区',
     }),
     password: z.string().min(8, '密码至少 8 位'),
@@ -56,7 +56,7 @@ export function SignUpForm({
     defaultValues: {
       email: '',
       nickname: '',
-      campus: '东校区',
+      campus: CAMPUSES[0],
       password: '',
       confirmPassword: '',
     },
@@ -138,9 +138,11 @@ export function SignUpForm({
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
-                  <SelectItem value='东校区'>东校区</SelectItem>
-                  <SelectItem value='西校区'>西校区</SelectItem>
-                  <SelectItem value='南校区'>南校区</SelectItem>
+                  {CAMPUSES.map((campus) => (
+                    <SelectItem key={campus} value={campus}>
+                      {campus}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
               <FormMessage />

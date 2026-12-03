@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { ImagePlus, Loader2, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
-import { pb, pbFileUrl, ITEM_CONDITIONS, type ExpandItemSeller } from '@/lib/pb'
+import {
+  pb,
+  pbFileUrl,
+  formatPrice,
+  ITEM_CONDITIONS,
+  type ExpandItemSeller,
+} from '@/lib/pb'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
@@ -65,6 +71,14 @@ const formSchema = z.object({
 })
 
 type ItemFormValues = z.infer<typeof formSchema>
+
+/** 根据原价计算推荐售价区间（原价的 4–6 折，保留 1 位小数） */
+function getRecommendedRange(originalPrice: string) {
+  const n = Number(originalPrice)
+  if (!originalPrice || !Number.isFinite(n) || n <= 0) return null
+  const round = (v: number) => Math.round(v * 10) / 10
+  return { min: round(n * 0.4), max: round(n * 0.6) }
+}
 
 export function ItemForm({ itemId }: { itemId?: string }) {
   const navigate = useNavigate()
@@ -137,6 +151,18 @@ export function ItemForm({ itemId }: { itemId?: string }) {
   }, [itemId, form, navigate])
 
   const totalImages = keptImages.length + newImages.length
+
+  // 原价填写后给出推荐售价区间
+  const originalPriceValue =
+    useWatch({ control: form.control, name: 'originalPrice' }) ?? ''
+  const priceValue = useWatch({ control: form.control, name: 'price' }) ?? ''
+  const recommended = getRecommendedRange(originalPriceValue)
+  const priceNum = Number(priceValue)
+  const priceOutOfOriginal =
+    recommended &&
+    priceValue &&
+    Number.isFinite(priceNum) &&
+    priceNum > Number(originalPriceValue)
 
   useEffect(() => {
     const urls = previewUrls.current
@@ -332,6 +358,26 @@ export function ItemForm({ itemId }: { itemId?: string }) {
                     <FormControl>
                       <Input placeholder='35' inputMode='decimal' {...field} />
                     </FormControl>
+                    {recommended && (
+                      <div
+                        role='status'
+                        className='rounded-md border border-primary/30 bg-primary/5 px-2.5 py-1.5 text-xs text-foreground'
+                      >
+                        <span className='font-medium text-primary'>
+                          推荐售价 {formatPrice(recommended.min)} –{' '}
+                          {formatPrice(recommended.max)}
+                        </span>
+                        <span className='text-muted-foreground'>
+                          {' '}
+                          （原价的 4–6 折，校园二手更容易出手）
+                        </span>
+                      </div>
+                    )}
+                    {priceOutOfOriginal && (
+                      <p className='text-xs text-destructive'>
+                        售价高于原价，请确认是否填写有误
+                      </p>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}

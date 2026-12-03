@@ -125,7 +125,7 @@ async function main() {
       email: SELLER_EMAIL,
       name: '小鱼',
       nickname: '小鱼爱自习',
-      campus: '东校区',
+      campus: '普陀校区',
       phone: '13800000001',
       wechat: 'xiaoyu01',
       bio: '大四毕业清仓，都是自用好物，可小刀~',
@@ -134,7 +134,7 @@ async function main() {
       email: 'chen@campus.test',
       name: '陈同学',
       nickname: '阿陈不熬夜',
-      campus: '西校区',
+      campus: '闵行校区',
       phone: '13800000002',
       wechat: 'chen02',
       bio: '大二计科，出一些闲置数码。',
@@ -143,7 +143,7 @@ async function main() {
       email: 'lihua@campus.test',
       name: '李华',
       nickname: '李华本华',
-      campus: '南校区',
+      campus: '滴水湖校区',
       phone: '13800000003',
       wechat: 'lihua03',
       bio: '英语专业，书籍多，欢迎来淘。',
@@ -152,7 +152,7 @@ async function main() {
       email: 'zhang@campus.test',
       name: '张同学',
       nickname: '老张健身房',
-      campus: '东校区',
+      campus: '普陀校区',
       phone: '13800000004',
       wechat: 'zhang04',
       bio: '健身三年，器材低价转。',
@@ -161,7 +161,7 @@ async function main() {
       email: DEMO_EMAIL,
       name: '演示账号',
       nickname: '校园淘客',
-      campus: '东校区',
+      campus: '普陀校区',
       phone: '13800000005',
       wechat: 'demo05',
       bio: '喜欢逛校园集市，找教材和好用的二手数码。',
@@ -244,7 +244,7 @@ async function main() {
       condition: '明显使用痕迹',
       category: 'books',
       seller: 'chen@campus.test',
-      location: '西校区紫荆公寓',
+      location: '闵行校区紫荆公寓',
       images: 1,
     },
     {
@@ -255,7 +255,7 @@ async function main() {
       condition: '轻微使用痕迹',
       category: 'electronics',
       seller: 'chen@campus.test',
-      location: '西校区紫荆公寓',
+      location: '闵行校区紫荆公寓',
       images: 2,
     },
     {
@@ -266,7 +266,7 @@ async function main() {
       condition: '轻微使用痕迹',
       category: 'electronics',
       seller: 'chen@campus.test',
-      location: '西校区紫荆公寓',
+      location: '闵行校区紫荆公寓',
       images: 3,
     },
     {
@@ -277,7 +277,7 @@ async function main() {
       condition: '明显使用痕迹',
       category: 'books',
       seller: 'lihua@campus.test',
-      location: '南校区书香园',
+      location: '滴水湖校区书香园',
       images: 1,
     },
     {
@@ -288,7 +288,7 @@ async function main() {
       condition: '全新',
       category: 'books',
       seller: 'lihua@campus.test',
-      location: '南校区书香园',
+      location: '滴水湖校区书香园',
       images: 2,
     },
     {
@@ -299,12 +299,12 @@ async function main() {
       condition: '轻微使用痕迹',
       category: 'sports',
       seller: 'zhang@campus.test',
-      location: '东校区体育馆旁',
+      location: '普陀校区体育馆旁',
       images: 2,
     },
     {
       title: '可调节哑铃一对 20kg',
-      description: '宿舍健身用的，包胶不伤地板。毕业出，仅自提（挺沉的），东校区可送。',
+      description: '宿舍健身用的，包胶不伤地板。毕业出，仅自提（挺沉的），普陀校区可送。',
       price: 120,
       originalPrice: 299,
       condition: '轻微使用痕迹',
@@ -343,7 +343,7 @@ async function main() {
       condition: '明显使用痕迹',
       category: 'music-art',
       seller: 'lihua@campus.test',
-      location: '南校区书香园',
+      location: '滴水湖校区书香园',
       images: 3,
     },
     {
@@ -376,7 +376,7 @@ async function main() {
       condition: '全新',
       category: 'beauty',
       seller: 'chen@campus.test',
-      location: '西校区紫荆公寓',
+      location: '闵行校区紫荆公寓',
       images: 1,
     },
     {
@@ -392,13 +392,13 @@ async function main() {
     },
     {
       title: '宿舍落地衣架 三杆加固款',
-      description: '搬家出。承重好不晃，已拆好方便搬运。西校区面交。',
+      description: '搬家出。承重好不晃，已拆好方便搬运。闵行校区面交。',
       price: 35,
       originalPrice: 89,
       condition: '轻微使用痕迹',
       category: 'daily',
       seller: 'chen@campus.test',
-      location: '西校区紫荆公寓',
+      location: '闵行校区紫荆公寓',
       images: 1,
     },
     {
@@ -409,7 +409,7 @@ async function main() {
       condition: '几乎全新',
       category: 'electronics',
       seller: 'lihua@campus.test',
-      location: '南校区书香园',
+      location: '滴水湖校区书香园',
       images: 1,
     },
   ]
@@ -478,9 +478,97 @@ async function main() {
     })
   }
 
+  // ---------- 许愿 & 通知（演示数据） ----------
+  console.log('>> 创建演示许愿与通知...')
+  const wishDefs = [
+    {
+      email: DEMO_EMAIL,
+      title: '考研数学复习全书',
+      description: '2026 版最好，笔记少一点的，普陀校区面交',
+      category: 'books',
+      budgetMax: 40,
+      // 用于生成一条演示提醒：匹配到的商品关键词
+      matchItemKeyword: '考研数学复习全书',
+    },
+    {
+      email: DEMO_EMAIL,
+      title: 'Kindle 电子书阅读器',
+      description: 'Paperwhite 系列都行，屏幕无划痕即可',
+      category: 'electronics',
+      budgetMax: 300,
+      matchItemKeyword: 'Kindle',
+    },
+    {
+      email: 'chen@campus.test',
+      title: '民谣吉他',
+      description: '初学者用过的就行，闵行校区自提',
+      category: 'music-art',
+      budgetMax: 200,
+    },
+    {
+      email: 'lihua@campus.test',
+      title: '小米台灯 护眼',
+      description: '宿舍用，能调亮度的',
+      category: 'daily',
+      budgetMax: 30,
+    },
+    {
+      email: 'zhang@campus.test',
+      title: '瑜伽垫',
+      description: 'TPE 材质，厚度 8mm 以上',
+      category: 'sports',
+      budgetMax: 25,
+    },
+  ]
+  const createdWishes = []
+  for (const def of wishDefs) {
+    const userId = users[def.email]
+    const payload = {
+      title: def.title,
+      description: def.description,
+      category: categories[def.category],
+      budgetMax: def.budgetMax,
+      status: 'open',
+    }
+    let record = await findRecord('wishes', { user: userId, title: def.title })
+    if (!record) {
+      record = await api('/api/collections/wishes/records', {
+        method: 'POST',
+        body: { ...payload, user: userId },
+      })
+      process.stdout.write(`   + 许愿 ${def.title}\n`)
+    }
+    createdWishes.push(record)
+
+    // 演示提醒：为该许愿匹配一件在售商品
+    if (!def.matchItemKeyword) continue
+    const existing = await findRecord('notifications', {
+      user: userId,
+      wish: record.id,
+    })
+    if (existing) continue
+    const query = new URLSearchParams({
+      filter: `title ~ ${JSON.stringify(def.matchItemKeyword)} && status = 'on_sale'`,
+      perPage: '1',
+    })
+    const { items: matched } = await api(`/api/collections/items/records?${query}`)
+    const item = matched[0]
+    if (!item) continue
+    await api('/api/collections/notifications/records', {
+      method: 'POST',
+      body: {
+        user: userId,
+        wish: record.id,
+        item: item.id,
+        message: `有卖家发布了与你许愿「${record.title}」相关的商品：${item.title}（¥${item.price}），快去看看吧`,
+        read: false,
+      },
+    })
+  }
+
   console.log('\n✅ Seed 完成!')
   console.log(
-    `   用户 ${Object.keys(users).length} 个, 商品 ${createdItems.length} 件`
+    `   用户 ${Object.keys(users).length} 个, 商品 ${createdItems.length} 件, 许愿 ${createdWishes.length} 条`
   )
 }
 

@@ -1,5 +1,5 @@
-import { Heart, Store } from 'lucide-react'
 import { useNavigate } from '@tanstack/react-router'
+import { Heart, Store } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -8,9 +8,9 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
-import { Skeleton } from '@/components/ui/skeleton'
 import {
   useMyFavorites,
   useMyFavoriteIds,

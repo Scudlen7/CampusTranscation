@@ -1,9 +1,19 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearch } from '@tanstack/react-router'
-import { ChevronLeft, ChevronRight, Search, SearchX } from 'lucide-react'
 import { z } from 'zod'
-import { useDebouncedValue } from '@/hooks/use-debounced-value'
+import { useNavigate, useSearch } from '@tanstack/react-router'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  SearchX,
+  Sparkles,
+} from 'lucide-react'
+import {
+  usePreferencesStore,
+  type MarketSort,
+} from '@/stores/preferences-store'
 import { ITEM_CONDITIONS } from '@/lib/pb'
+import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -24,7 +34,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import {
-  PAGE_SIZE,
   useCategories,
   useMarketItems,
   useMyFavoriteIds,
@@ -59,29 +68,34 @@ export function Market() {
   const { data: categories } = useCategories()
   const { data: favoriteIds } = useMyFavoriteIds()
   const toggleFavorite = useToggleFavorite()
+  // 用户在「设置 → 浏览设置」里的偏好
+  const pageSize = usePreferencesStore((s) => s.pageSize)
+  const defaultSort = usePreferencesStore((s) => s.defaultSort)
 
   const filters = {
     keyword: search.q,
     categoryId: search.cat,
-    condition: (search.cond ?? 'all') as 'all' | (typeof ITEM_CONDITIONS)[number],
+    condition: (search.cond ?? 'all') as
+      | 'all'
+      | (typeof ITEM_CONDITIONS)[number],
     minPrice: search.min ? Number(search.min) : undefined,
     maxPrice: search.max ? Number(search.max) : undefined,
-    sort: (search.sort ?? 'newest') as
-      | 'newest'
-      | 'price_asc'
-      | 'price_desc'
-      | 'popular',
+    sort: (search.sort ?? defaultSort) as MarketSort,
     page: search.page ?? 1,
   }
 
-  const { data, isLoading } = useMarketItems(filters)
+  const { data, isLoading } = useMarketItems(filters, pageSize)
 
   // 防抖同步搜索与价格到 URL
   useEffect(() => {
     if ((search.q ?? '') === debouncedKeyword) return
     navigate({
       to: '/',
-      search: (prev) => ({ ...prev, q: debouncedKeyword || undefined, page: undefined }),
+      search: (prev) => ({
+        ...prev,
+        q: debouncedKeyword || undefined,
+        page: undefined,
+      }),
       replace: true,
     })
   }, [debouncedKeyword, navigate, search.q])
@@ -90,7 +104,11 @@ export function Market() {
     if ((search.min ?? '') === debouncedMin) return
     navigate({
       to: '/',
-      search: (prev) => ({ ...prev, min: debouncedMin || undefined, page: undefined }),
+      search: (prev) => ({
+        ...prev,
+        min: debouncedMin || undefined,
+        page: undefined,
+      }),
       replace: true,
     })
   }, [debouncedMin, navigate, search.min])
@@ -99,12 +117,18 @@ export function Market() {
     if ((search.max ?? '') === debouncedMax) return
     navigate({
       to: '/',
-      search: (prev) => ({ ...prev, max: debouncedMax || undefined, page: undefined }),
+      search: (prev) => ({
+        ...prev,
+        max: debouncedMax || undefined,
+        page: undefined,
+      }),
       replace: true,
     })
   }, [debouncedMax, navigate, search.max])
 
-  function setSearch(patch: Partial<Record<string, string | number | undefined>>) {
+  function setSearch(
+    patch: Partial<Record<string, string | number | undefined>>
+  ) {
     navigate({
       to: '/',
       search: (prev) => ({ ...prev, ...patch, page: undefined }),
@@ -173,7 +197,9 @@ export function Market() {
         <div className='mb-6 flex flex-wrap items-center gap-2'>
           <Select
             value={search.cond ?? 'all'}
-            onValueChange={(v) => setSearch({ cond: v === 'all' ? undefined : v })}
+            onValueChange={(v) =>
+              setSearch({ cond: v === 'all' ? undefined : v })
+            }
           >
             <SelectTrigger size='sm' className='w-32 text-xs'>
               <SelectValue placeholder='成色' />
@@ -206,7 +232,7 @@ export function Market() {
             <span>¥</span>
           </div>
           <Select
-            value={search.sort ?? 'newest'}
+            value={search.sort ?? defaultSort}
             onValueChange={(v) => setSearch({ sort: v })}
           >
             <SelectTrigger size='sm' className='ms-auto w-32 text-xs'>
@@ -223,7 +249,7 @@ export function Market() {
 
         {/* 商品网格 */}
         {isLoading ? (
-          <div className='grid grid-cols-1 gap-4 @container/content sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'>
+          <div className='@container/content grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'>
             {Array.from({ length: 8 }).map((_, i) => (
               <Skeleton key={i} className='h-72 rounded-xl' />
             ))}
@@ -237,7 +263,7 @@ export function Market() {
                 试试换个关键词，或者放宽筛选条件
               </CardDescription>
             </CardHeader>
-            <CardContent className='flex justify-center'>
+            <CardContent className='flex flex-wrap justify-center gap-2'>
               <Button
                 variant='outline'
                 size='sm'
@@ -250,10 +276,21 @@ export function Market() {
               >
                 清空筛选
               </Button>
+              <Button
+                size='sm'
+                onClick={() =>
+                  navigate({
+                    to: '/wishes',
+                    search: keyword ? { wish: keyword } : {},
+                  })
+                }
+              >
+                <Sparkles /> 没找到？去许愿
+              </Button>
             </CardContent>
           </Card>
         ) : (
-          <div className='grid grid-cols-1 gap-4 @container/content sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'>
+          <div className='@container/content grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'>
             {items.map((item) => (
               <ItemCard
                 key={item.id}
@@ -303,7 +340,7 @@ export function Market() {
         )}
         {totalItems > 0 && (
           <p className='mt-2 text-center text-xs text-muted-foreground'>
-            每页 {PAGE_SIZE} 件 · 共 {totalItems} 件
+            每页 {pageSize} 件 · 共 {totalItems} 件
           </p>
         )}
       </Main>

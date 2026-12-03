@@ -19,9 +19,15 @@ export interface UsersRecord {
   campus: string
   bio: string
   avatar: string
+  /** 是否关闭"许愿匹配提醒" */
+  muteWishMatch: boolean
   created: string
   updated: string
 }
+
+/** 校区选项（与 server/pb_migrations 中的 users.campus 取值保持一致） */
+export const CAMPUSES = ['普陀校区', '闵行校区', '滴水湖校区'] as const
+export type Campus = (typeof CAMPUSES)[number]
 
 export interface CategoryRecord {
   id: string
@@ -104,6 +110,44 @@ export interface FavoritesRecord {
   created: string
 }
 
+// ---------------------------------------------------------------------------
+// 心仪许愿栏
+// ---------------------------------------------------------------------------
+
+export const WISH_STATUSES = ['open', 'fulfilled', 'closed'] as const
+export type WishStatus = (typeof WISH_STATUSES)[number]
+
+export const WISH_STATUS_LABELS: Record<WishStatus, string> = {
+  open: '许愿中',
+  fulfilled: '已实现',
+  closed: '已关闭',
+}
+
+export interface WishesRecord {
+  id: string
+  title: string
+  description: string
+  category: string // categories collection id，可为空
+  budgetMax: number
+  user: string // users collection id
+  status: WishStatus
+  views: number
+  created: string
+  updated: string
+}
+
+/** 许愿匹配提醒 */
+export interface NotificationsRecord {
+  id: string
+  user: string
+  wish: string
+  item: string
+  message: string
+  read: boolean
+  created: string
+  updated: string
+}
+
 type ListingProfile = Pick<
   UsersRecord,
   'id' | 'nickname' | 'avatar' | 'campus' | 'bio'
@@ -121,6 +165,15 @@ export type ExpandOrderRelations = OrdersRecord & {
 }
 export type ExpandFavoriteItem = FavoritesRecord & {
   expand: { item?: ExpandItemSeller }
+}
+/** 许愿（含许愿者公开资料、分类） */
+export type ExpandWish = WishesRecord & {
+  userProfile?: ListingProfile
+  expand?: { category?: CategoryRecord }
+}
+/** 通知（含关联的许愿与商品） */
+export type ExpandNotification = NotificationsRecord & {
+  expand: { wish?: WishesRecord; item?: ExpandItemSeller }
 }
 
 export type PbRecord = RecordModel

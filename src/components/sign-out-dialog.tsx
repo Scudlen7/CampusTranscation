@@ -1,6 +1,6 @@
 import { useNavigate, useLocation } from '@tanstack/react-router'
-import { pb } from '@/lib/pb'
 import { useAuthStore } from '@/stores/auth-store'
+import { pb } from '@/lib/pb'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 
 interface SignOutDialogProps {

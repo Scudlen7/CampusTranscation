@@ -53,7 +53,9 @@ export function UserAuthForm({
         .collection('users')
         .authWithPassword(data.email, data.password)
 
-      toast.success(`欢迎回来，${authData.record.nickname || authData.record.name || data.email}！`)
+      toast.success(
+        `欢迎回来，${authData.record.nickname || authData.record.name || data.email}！`
+      )
 
       const targetPath = redirectTo || '/'
       navigate({ to: targetPath, replace: true })
