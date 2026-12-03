@@ -187,7 +187,9 @@ export function MyOrders() {
                           <>
                             <Button
                               size='sm'
-                              disabled={updateStatus.isPending}
+                              disabled={
+                                updateStatus.isPending || item?.moderationHidden
+                              }
                               onClick={() =>
                                 updateStatus.mutate({
                                   order,

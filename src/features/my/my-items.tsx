@@ -163,6 +163,11 @@ export function MyItems() {
                       <Badge variant={STATUS_VARIANT[item.status]}>
                         {ITEM_STATUS_LABELS[item.status]}
                       </Badge>
+                      {item.moderationHidden && (
+                        <Badge variant='outline' className='ms-1'>
+                          管理员已隐藏
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell className='text-sm text-muted-foreground'>
                       {item.views ?? 0}

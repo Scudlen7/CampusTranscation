@@ -8,6 +8,7 @@ export interface AuthUser {
   nickname: string
   campus: string
   avatar: string
+  isAdmin: boolean
 }
 
 interface AuthState {
@@ -30,6 +31,7 @@ function toAuthUser(record: unknown): AuthUser | null {
     nickname: r.nickname,
     campus: r.campus,
     avatar: r.avatar,
+    isAdmin: r.isAdmin === true,
   }
 }
 

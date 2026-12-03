@@ -45,6 +45,18 @@ node --env-file-if-exists=.env.local server/scripts/seed.mjs
 
 `.env.local`、PocketBase 可执行文件及 `server/pb_data/` 均由 Git 忽略。数据库和上传文件保存在本机的 `server/pb_data/`。
 
+## 创建平台管理员
+
+启动 PocketBase 并应用迁移后，在 `.env.local` 中填入本地超级用户的 `PB_SUPERUSER_EMAIL` 和 `PB_SUPERUSER_PASSWORD`，再设置一个尚未注册的 `PB_ADMIN_EMAIL` 和独立的 `PB_ADMIN_PASSWORD`。
+
+```bash
+node --env-file-if-exists=.env.local server/scripts/create-admin.mjs
+```
+
+管理员使用校园集市的登录页，默认进入 `/admin`。后台可查看注册用户、商品、许愿和交易意向总量，搜索商品与许愿并隐藏或恢复展示。隐藏保留原有状态。被隐藏的商品暂停接收和接受购买意向，买卖双方仍可处理已接受的意向。被隐藏的许愿暂停接收匹配提醒。
+
+线上环境可由该环境的 PocketBase 超级用户在 `users` 集合中创建账号并勾选 `isAdmin`。市场隐藏控制商品记录与交易入口，已经分享的公开图片链接仍可访问。
+
 ## 功能与代码位置
 
 | 功能                                 | 代码位置                 |
@@ -53,6 +65,7 @@ node --env-file-if-exists=.env.local server/scripts/seed.mjs
 | 市场搜索、分类、价格与成色筛选、排序 | `src/features/market/`   |
 | 商品详情、多图上传、发布和编辑       | `src/features/items/`    |
 | 我的发布、收藏和交易                 | `src/features/my/`       |
+| 管理后台与内容审核                   | `src/features/admin/`    |
 | 个人资料、头像和密码                 | `src/features/settings/` |
 | PocketBase 集合结构和访问规则        | `server/pb_migrations/`  |
 
@@ -67,6 +80,7 @@ pnpm lint
 pnpm build
 pnpm exec playwright install chromium
 pnpm test
+node server/scripts/admin-check.mjs
 ```
 
 本地服务启动并导入种子数据后，还可以用以下脚本检查 API 和浏览器流程。API 检查在本地演示库中创建测试记录，浏览器截图保存到 `.preview/`。

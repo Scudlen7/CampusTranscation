@@ -100,7 +100,7 @@ onRecordAfterCreateSuccess((e) => {
 
     const wishes = e.app.findRecordsByFilter(
       'wishes',
-      "status = 'open'",
+      "status = 'open' && moderationHidden = false",
       '-created',
       0,
       0

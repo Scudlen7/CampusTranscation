@@ -24,7 +24,7 @@ export function useWishes(filters: WishFilters) {
   return useQuery({
     queryKey: ['wishes', filters],
     queryFn: async () => {
-      const parts = ["status = 'open'"]
+      const parts = ["status = 'open'", 'moderationHidden = false']
       if (filters.keyword) {
         parts.push(
           pb.filter('(title ~ {:k} || description ~ {:k})', {

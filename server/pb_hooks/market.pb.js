@@ -11,6 +11,7 @@ routerAdd(
         id,
       })[0]
       if (!item) throw e.notFoundError()
+      if (item.getBool('moderationHidden')) throw e.notFoundError()
       views = item.getInt('views') + 1
       item.set('views', views)
       tx.save(item)
@@ -58,6 +59,7 @@ onRecordCreateRequest((e) => {
     const buyer = e.auth.id
     if (
       !item ||
+      item.getBool('moderationHidden') ||
       item.getString('status') !== 'on_sale' ||
       item.getString('seller') === buyer
     ) {
@@ -125,7 +127,9 @@ onRecordUpdateRequest((e) => {
       )
       if (
         status === 'accepted' &&
-        (otherAccepted.length || item.getString('status') !== 'on_sale')
+        (otherAccepted.length ||
+          item.getString('status') !== 'on_sale' ||
+          item.getBool('moderationHidden'))
       ) {
         throw new BadRequestError('商品已被预订或已下架，当前无法接受这笔意向')
       }
@@ -177,6 +181,7 @@ onRecordUpdateRequest((e) => {
     // 普通编辑保留由计数接口维护的最新浏览量。
     e.record.set('views', item.getInt('views'))
     e.record.set('seller', item.getString('seller'))
+    e.record.set('moderationHidden', item.getBool('moderationHidden'))
     e.app = tx
     try {
       e.next()

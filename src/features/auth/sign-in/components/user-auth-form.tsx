@@ -57,7 +57,8 @@ export function UserAuthForm({
         `欢迎回来，${authData.record.nickname || authData.record.name || data.email}！`
       )
 
-      const targetPath = redirectTo || '/'
+      const home = authData.record.isAdmin === true ? '/admin' : '/'
+      const targetPath = redirectTo && redirectTo !== '/' ? redirectTo : home
       navigate({ to: targetPath, replace: true })
     } catch {
       toast.error('邮箱或密码错误，请重试')

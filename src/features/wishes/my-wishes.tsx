@@ -68,7 +68,9 @@ export function MyWishes() {
   const [formOpen, setFormOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<ExpandWish | null>(null)
 
-  const open = wishes?.filter((w) => w.status === 'open').length ?? 0
+  const open =
+    wishes?.filter((w) => w.status === 'open' && !w.moderationHidden).length ??
+    0
 
   return (
     <>
@@ -170,6 +172,11 @@ export function MyWishes() {
                       <Badge variant={STATUS_VARIANT[wish.status]}>
                         {WISH_STATUS_LABELS[wish.status]}
                       </Badge>
+                      {wish.moderationHidden && (
+                        <Badge variant='outline' className='ms-1'>
+                          管理员已隐藏
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell className='text-sm text-muted-foreground'>
                       {timeAgo(wish.created)}

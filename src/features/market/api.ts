@@ -44,7 +44,7 @@ export interface MarketFilters {
 }
 
 function buildMarketFilter(f: MarketFilters): string {
-  const parts = ["status = 'on_sale'"]
+  const parts = ["status = 'on_sale'", 'moderationHidden = false']
   if (f.keyword)
     parts.push(
       pb.filter('(title ~ {:keyword} || description ~ {:keyword})', {

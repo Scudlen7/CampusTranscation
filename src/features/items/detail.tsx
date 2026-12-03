@@ -58,7 +58,8 @@ export function ItemDetail({ id }: { id: string }) {
   const updateItemStatus = useUpdateItemStatus()
   const createOrder = useCreateOrder()
   const isMine = auth.user?.id === item?.seller
-  const buyable = item?.status === 'on_sale' && !isMine
+  const buyable =
+    item?.status === 'on_sale' && !item.moderationHidden && !isMine
   const openOrder = useOpenOrder(id, buyable)
 
   const [activeImage, setActiveImage] = useState(0)
@@ -68,13 +69,13 @@ export function ItemDetail({ id }: { id: string }) {
 
   // 浏览量 +1（每个商品只记一次）
   const viewedRef = useRef(false)
-  const hasItem = !!item
+  const canTrack = !!item && !item.moderationHidden
   useEffect(() => {
-    if (hasItem && !viewedRef.current) {
+    if (canTrack && !viewedRef.current) {
       viewedRef.current = true
       trackView()
     }
-  }, [hasItem, trackView])
+  }, [canTrack, trackView])
 
   if (isLoading) {
     return (
@@ -100,7 +101,7 @@ export function ItemDetail({ id }: { id: string }) {
     return (
       <Main className='flex flex-col items-center justify-center gap-3 py-24'>
         <Package className='size-12 text-muted-foreground' />
-        <p className='text-lg font-medium'>商品不存在或已被删除</p>
+        <p className='text-lg font-medium'>商品不存在或暂不可见</p>
         <Button variant='outline' onClick={() => navigate({ to: '/' })}>
           返回市场
         </Button>
@@ -153,9 +154,11 @@ export function ItemDetail({ id }: { id: string }) {
                   <Store className='size-16' />
                 </div>
               )}
-              {item.status !== 'on_sale' && (
+              {(item.moderationHidden || item.status !== 'on_sale') && (
                 <Badge variant='destructive' className='absolute top-3 left-3'>
-                  {ITEM_STATUS_LABELS[item.status]}
+                  {item.moderationHidden
+                    ? '管理员已隐藏'
+                    : ITEM_STATUS_LABELS[item.status]}
                 </Badge>
               )}
             </div>

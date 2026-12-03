@@ -19,6 +19,7 @@ export interface UsersRecord {
   campus: string
   bio: string
   avatar: string
+  isAdmin: boolean
   /** 是否关闭"许愿匹配提醒" */
   muteWishMatch: boolean
   created: string
@@ -71,6 +72,7 @@ export interface ItemsRecord {
   images: string[]
   location: string
   status: ItemStatus
+  moderationHidden: boolean
   views: number
   created: string
   updated: string
@@ -131,6 +133,7 @@ export interface WishesRecord {
   budgetMax: number
   user: string // users collection id
   status: WishStatus
+  moderationHidden: boolean
   views: number
   created: string
   updated: string
