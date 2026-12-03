@@ -1,86 +1,77 @@
-# 校园集市 - Campus Marketplace
+# 校园集市
 
-面向高校学生的校园二手交易平台。基于 [shadcn-admin](https://github.com/satnaing/shadcn-admin) 前端模板改造，使用 [PocketBase](https://pocketbase.io) 作为后端。
+面向高校学生的二手交易平台。学生可以发布闲置商品、搜索和收藏商品，并向卖家发起购买意向，约定校内面交。
 
-## 技术栈
+## 本地启动
 
-- **前端**: React 19 + TypeScript + Vite 8 + TanStack Router/Query + shadcn/ui + Tailwind CSS 4
-- **后端**: PocketBase v0.40.6（BaaS：数据库 + 认证 + 文件存储 + API 规则）
-
-## 快速启动
-
-```bash
-# 1. 启动 PocketBase（首次启动自动应用 migration）
-cd server
-./pocketbase.exe serve --http=127.0.0.1:8090
-
-# 2. 初始化种子数据（可选，首次执行）
-cd ..
-node server/scripts/seed.mjs
-
-# 3. 启动前端
-corepack pnpm install
-corepack pnpm exec vite --port 5173
-```
-
-打开 http://localhost:5173 即可使用。
-
-## 演示账号
-
-| 账号 | 密码 | 说明 |
-|---|---|---|
-| demo@campus.test | Test123456! | 普通用户（含收藏与意向单演示数据） |
-| xiaoyu@campus.test | Test123456! | 卖家账号（发布 6 件商品） |
-| admin@campus.test | CampusAdmin2026! | PocketBase 超级用户（管理后台 127.0.0.1:8090/_/） |
-
-## 功能
-
-- **认证**：邮箱注册 / 登录 / 退出，路由守卫（未登录自动跳转登录页并回跳）
-- **市场**：商品卡片网格、关键词搜索（防抖）、分类筛选、成色/价格区间筛选、排序、分页
-- **商品**：发布（最多 9 图上传）、编辑、查看、上下架、标记已售、删除
-- **详情页**：多图浏览、卖家信息与联系方式、浏览量统计、收藏
-- **交易**：买家发起意向单（附留言）→ 卖家接受（商品转已预订）→ 确认完成（商品转已售）→ 可取消（商品回在售）
-- **收藏**：一键收藏 / 取消，收藏夹管理
-- **个人中心**：昵称/校区/电话/微信/简介维护、头像上传、修改密码
-
-## 目录结构
-
-```
-server/                    PocketBase
-  pocketbase.exe           可执行文件（git 忽略）
-  pb_migrations/           集合结构与规则（JS migration，版本化）
-  pb_data/                 运行时数据库（git 忽略）
-  scripts/
-    seed.mjs               种子数据（用户/分类/19件商品/演示订单）
-    e2e-check.mjs          API 端到端校验（22 项断言）
-    ui-preview.mjs         浏览器 UI 验收（Playwright 截图到 .preview/）
-src/
-  lib/pb.ts                PB 客户端 + 类型定义 + 工具函数
-  stores/auth-store.ts     zustand ↔ PocketBase authStore 桥接
-  features/
-    market/                市场首页（api.ts 为全部数据 hooks）
-    items/                 商品详情 / 发布编辑表单
-    my/                    我的发布 / 收藏 / 交易
-    auth/                  登录注册
-    settings/              个人资料 / 修改密码
-  routes/                  TanStack Router 文件路由
-```
-
-## 数据模型
-
-| 集合 | 说明 | 关键规则 |
-|---|---|---|
-| `users` | 用户（auth），含昵称/校区/电话/微信/简介 | — |
-| `categories` | 8 个商品分类 | 公开只读 |
-| `items` | 商品（图片≤9、价格、成色、状态、浏览量） | 公开浏览；仅卖家可改删；发布时 seller 必须是本人 |
-| `favorites` | 收藏（用户-商品） | 仅本人读写 |
-| `orders` | 意向单（买家/卖家/价格/留言/状态） | 仅买卖双方可见可流转 |
-
-## 验收
+1. 安装 Node.js 24 和 pnpm。尚未安装 pnpm 时，可运行 `npm install -g pnpm@12.23.0`。如果系统里已有同名命令，先确认终端解析到的是独立安装的 pnpm。
+2. 下载适合本机系统和架构的 PocketBase v0.40.6，将解压出的可执行文件放进 `server/`。Windows 使用 `pocketbase.exe`，macOS 和 Linux 使用 `pocketbase`。[PocketBase v0.40.6 下载](https://github.com/pocketbase/pocketbase/releases/tag/v0.40.6)
+3. 在仓库根目录运行以下命令。
 
 ```bash
-node server/scripts/e2e-check.mjs   # 22 项 API 断言（权限/越权/交易闭环）
-node server/scripts/ui-preview.mjs  # 浏览器走通 9 个页面流程
-corepack pnpm exec tsc -b           # TypeScript 严格检查
-corepack pnpm build                 # 生产构建
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+一条 `pnpm dev` 同时启动前端和 PocketBase，并自动应用数据库迁移。按 `Ctrl+C` 可停止两个服务。
+
+| 入口                | 地址                                                  |
+| ------------------- | ----------------------------------------------------- |
+| 校园集市            | [http://127.0.0.1:5173](http://127.0.0.1:5173)        |
+| PocketBase 管理后台 | [http://127.0.0.1:8090/\_/](http://127.0.0.1:8090/_/) |
+
+## 初始化演示数据
+
+1. 首次启动时，打开 PocketBase 输出的安装链接，创建一个本地超级用户。
+2. 在仓库根目录创建 `.env.local`，填入该超级用户的邮箱和密码。另开一个终端运行种子脚本，保留 `pnpm dev` 运行。
+
+```dotenv
+PB_SUPERUSER_EMAIL=替换为你的本地超级用户邮箱
+PB_SUPERUSER_PASSWORD=替换为你的本地超级用户密码
+```
+
+```bash
+node --env-file-if-exists=.env.local server/scripts/seed.mjs
+```
+
+脚本会导入 8 个分类、19 件示例商品、演示收藏和一笔购买意向。重复执行会补齐缺少的记录，保留已存在的账号密码和商品状态。商品配图来自 Lorem Picsum，下载失败时仍会导入商品记录。
+
+默认本地演示账号如下。可在首次导入前设置 `PB_DEMO_EMAIL` / `PB_DEMO_PASSWORD` 和 `PB_SELLER_EMAIL` / `PB_SELLER_PASSWORD`，分别替换买家和卖家账号。
+
+| 角色 | 默认邮箱             | 默认密码      | 可以体验                       |
+| ---- | -------------------- | ------------- | ------------------------------ |
+| 买家 | `demo@campus.test`   | `Test123456!` | 浏览商品、查看收藏及发出的意向 |
+| 卖家 | `xiaoyu@campus.test` | `Test123456!` | 管理自己的商品、处理收到的意向 |
+
+`.env.local`、PocketBase 可执行文件及 `server/pb_data/` 均由 Git 忽略。数据库和上传文件保存在本机的 `server/pb_data/`。
+
+## 功能与代码位置
+
+| 功能                                 | 代码位置                 |
+| ------------------------------------ | ------------------------ |
+| 注册、登录、登录后回跳               | `src/features/auth/`     |
+| 市场搜索、分类、价格与成色筛选、排序 | `src/features/market/`   |
+| 商品详情、多图上传、发布和编辑       | `src/features/items/`    |
+| 我的发布、收藏和交易                 | `src/features/my/`       |
+| 个人资料、头像和密码                 | `src/features/settings/` |
+| PocketBase 集合结构和访问规则        | `server/pb_migrations/`  |
+
+交易从买家发起意向开始。卖家接受后商品为已预订，交易完成后为已售，取消后可回到在售状态。
+
+前端使用 React、TypeScript、Vite、TanStack Router / Query、shadcn/ui 和 Tailwind CSS，基于 shadcn-admin 模板改造。后端使用 PocketBase 管理 SQLite、账号、图片文件和访问规则。[shadcn-admin 模板](https://github.com/satnaing/shadcn-admin)
+
+## 验证
+
+```bash
+pnpm lint
+pnpm build
+pnpm exec playwright install chromium
+pnpm test
+```
+
+本地服务启动并导入种子数据后，还可以用以下脚本检查 API 和浏览器流程。API 检查在本地演示库中创建测试记录，浏览器截图保存到 `.preview/`。
+
+```bash
+node --env-file-if-exists=.env.local server/scripts/e2e-check.mjs
+node --env-file-if-exists=.env.local server/scripts/ui-preview.mjs
 ```

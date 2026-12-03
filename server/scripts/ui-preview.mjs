@@ -1,13 +1,16 @@
 /**
  * UI 验收：真实浏览器走通 登录 → 市场 → 详情 → 发布 → 我的交易
- * 用法: node server/scripts/ui-preview.mjs
+ * 用法: node --env-file-if-exists=.env.local server/scripts/ui-preview.mjs
  * 截图输出: .preview/*.png
  */
 import { chromium } from 'playwright'
 import { mkdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
-const BASE = 'http://localhost:5173'
-const OUT = new URL('../../.preview/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
+const BASE = 'http://127.0.0.1:5173'
+const DEMO_EMAIL = process.env.PB_DEMO_EMAIL || 'demo@campus.test'
+const DEMO_PASSWORD = process.env.PB_DEMO_PASSWORD || 'Test123456!'
+const OUT = fileURLToPath(new URL('../../.preview/', import.meta.url))
 
 mkdirSync(OUT, { recursive: true })
 
@@ -23,8 +26,8 @@ try {
   console.log('✅ 1. 未登录重定向到登录页')
 
   // 2. 登录
-  await page.getByPlaceholder('name@campus.test').fill('demo@campus.test')
-  await page.getByPlaceholder('请输入密码').fill('Test123456!')
+  await page.getByPlaceholder('name@campus.test').fill(DEMO_EMAIL)
+  await page.getByPlaceholder('请输入密码').fill(DEMO_PASSWORD)
   await page.getByRole('button', { name: '登录' }).click()
   await page.waitForURL(BASE + '/', { timeout: 15000 })
   await page.waitForTimeout(1500)
@@ -71,7 +74,8 @@ try {
   // 9. 退出登录
   await page.goto(BASE + '/', { waitUntil: 'networkidle' })
   await page.waitForTimeout(500)
-  await page.getByRole('button', { name: /校园淘客|demo@campus.test/ }).first().click()
+  await page.getByRole('button', { name: '校园淘客' })
+    .or(page.getByRole('button', { name: DEMO_EMAIL })).first().click()
   await page.waitForTimeout(500)
   await page.getByText('退出登录').last().click()
   await page.waitForTimeout(500)

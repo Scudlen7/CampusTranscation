@@ -32,11 +32,6 @@ export function SignIn() {
         <CardContent>
           <UserAuthForm redirectTo={redirect} />
         </CardContent>
-        <CardContent className='pb-0'>
-          <p className='rounded-md bg-muted px-3 py-2 text-center text-xs text-muted-foreground'>
-            演示账号：demo@campus.test / Test123456!
-          </p>
-        </CardContent>
       </Card>
     </AuthLayout>
   )

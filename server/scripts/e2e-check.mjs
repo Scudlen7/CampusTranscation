@@ -1,11 +1,19 @@
 /**
  * 端到端业务流程验证：模拟前端对 PocketBase 的所有关键调用
- * 用法: node server/scripts/e2e-check.mjs
+ * 用法: node --env-file-if-exists=.env.local server/scripts/e2e-check.mjs
  */
 const BASE = 'http://127.0.0.1:8090'
+const DEMO_EMAIL = process.env.PB_DEMO_EMAIL || 'demo@campus.test'
+const SELLER_EMAIL = process.env.PB_SELLER_EMAIL || 'xiaoyu@campus.test'
+const TEST_PASSWORD = 'Test123456!'
+const DEMO_PASSWORD = process.env.PB_DEMO_PASSWORD || TEST_PASSWORD
 
 let TOKEN = ''
 let AUTH = ''
+
+function passwordFor(email) {
+  return email === SELLER_EMAIL ? process.env.PB_SELLER_PASSWORD || TEST_PASSWORD : TEST_PASSWORD
+}
 
 async function api(path, { method = 'GET', body, formData, auth = true } = {}) {
   const headers = {}
@@ -48,9 +56,13 @@ async function login(email, password) {
 async function loginSuperuser() {
   const r = await api('/api/collections/_superusers/auth-with-password', {
     method: 'POST',
-    body: { identity: 'admin@campus.test', password: 'CampusAdmin2026!' },
+    body: {
+      identity: process.env.PB_SUPERUSER_EMAIL,
+      password: process.env.PB_SUPERUSER_PASSWORD,
+    },
     auth: false,
   })
+  if (!r.ok) throw new Error('超级用户登录失败，请检查 PB_SUPERUSER_EMAIL 和 PB_SUPERUSER_PASSWORD')
   const prev = TOKEN
   TOKEN = r.data.token
   return () => {
@@ -75,12 +87,12 @@ async function main() {
   assert(r.ok && r.data.items.length === 8, '公开读取分类')
 
   console.log('== 2. 登录 ==')
-  const demo = await login('demo@campus.test', 'Test123456!')
+  const demo = await login(DEMO_EMAIL, DEMO_PASSWORD)
   assert(!!demo?.id, 'demo 用户登录成功')
   r = await api('/api/collections/users/records?filter=(email%3D%27nope%40x.test%27)', { auth: false })
   const badLogin = await api('/api/collections/users/auth-with-password', {
     method: 'POST',
-    body: { identity: 'demo@campus.test', password: 'wrong' },
+    body: { identity: DEMO_EMAIL, password: 'wrong' },
     auth: false,
   })
   assert(badLogin.status === 400, '错误密码被拒绝 (400)')
@@ -130,10 +142,12 @@ async function main() {
 
   console.log('== 5. 越权测试 ==')
   // demo 尝试改别人的商品
-  const otherItems = (
-    await api('/api/collections/items/records?perPage=10&expand=false')
-  ).data.items.filter((i) => i.seller !== demo.id)
-  const otherItem = otherItems[0]
+  const favorites = (await api('/api/collections/favorites/records?perPage=100')).data.items
+  const otherItems = (await api('/api/collections/items/records?perPage=50')).data.items
+  const otherItem = otherItems.find((item) =>
+    item.seller !== demo.id && item.status === 'on_sale' && !favorites.some((favorite) => favorite.item === item.id)
+  )
+  if (!otherItem) throw new Error('找不到可用于验收的未收藏在售商品，请先导入种子数据')
   r = await api(`/api/collections/items/records/${otherItem.id}`, {
     method: 'PATCH',
     body: { price: 0 },
@@ -187,12 +201,12 @@ async function main() {
   const bystander = allUsers.find(
     (u) => u.id !== demo.id && u.id !== otherItem.seller
   )
-  await login(bystander.email, 'Test123456!')
+  await login(bystander.email, passwordFor(bystander.email))
   r = await api(`/api/collections/orders/records/${orderId}`)
   assert(!r.ok, '无关用户读取订单被拒绝')
 
   // 卖家接受
-  await login(otherItemSeller.email, 'Test123456!')
+  await login(otherItemSeller.email, passwordFor(otherItemSeller.email))
   r = await api(`/api/collections/orders/records/${orderId}`, {
     method: 'PATCH',
     body: { status: 'accepted' },
@@ -227,14 +241,22 @@ async function main() {
   })
   assert(r.ok, '恢复演示数据（商品回到在售）')
 
+  const restore = await loginSuperuser()
+  try {
+    r = await api(`/api/collections/orders/records/${orderId}`, { method: 'DELETE' })
+    assert(r.ok, '清理测试意向单')
+  } finally {
+    restore()
+  }
+
   console.log('== 8. 清理测试商品 ==')
-  await login('demo@campus.test', 'Test123456!')
+  await login(DEMO_EMAIL, DEMO_PASSWORD)
   r = await api(`/api/collections/items/records/${myItem.id}`, {
     method: 'DELETE',
   })
   assert(r.ok, '删除自己的测试商品')
 
-  console.log('\n🎉 全部端到端校验通过！')
+  if (!process.exitCode) console.log('\n🎉 全部端到端校验通过！')
 }
 
 main().catch((e) => {

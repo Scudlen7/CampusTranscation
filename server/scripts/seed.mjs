@@ -1,11 +1,12 @@
 /**
  * 校园二手交易平台 — 种子数据脚本
- * 用法: node server/scripts/seed.mjs
- * 前置: pocketbase serve 已启动 (127.0.0.1:8090)
+ * 用法: node --env-file-if-exists=.env.local server/scripts/seed.mjs
+ * 前置: pnpm dev 已启动 PocketBase (127.0.0.1:8090)
  */
 const BASE = 'http://127.0.0.1:8090'
-const SUPERUSER_EMAIL = 'admin@campus.test'
-const SUPERUSER_PASS = 'CampusAdmin2026!'
+const { PB_SUPERUSER_EMAIL, PB_SUPERUSER_PASSWORD } = process.env
+const DEMO_EMAIL = process.env.PB_DEMO_EMAIL || 'demo@campus.test'
+const SELLER_EMAIL = process.env.PB_SELLER_EMAIL || 'xiaoyu@campus.test'
 const TEST_USER_PASS = 'Test123456!'
 
 let TOKEN = ''
@@ -38,12 +39,21 @@ async function api(path, { method = 'GET', body, formData } = {}) {
   return json
 }
 
+async function findRecord(collection, fields) {
+  const filter = Object.entries(fields)
+    .map(([key, value]) => `${key} = ${JSON.stringify(value)}`)
+    .join(' && ')
+  const query = new URLSearchParams({ filter, perPage: '1' })
+  const { items } = await api(`/api/collections/${collection}/records?${query}`)
+  return items[0]
+}
+
 async function fetchImage(seed, w = 640, h = 480) {
   try {
-    const res = await fetch(
-      `https://picsum.photos/seed/${seed}/${w}/${h}`,
-      { redirect: 'follow', signal: AbortSignal.timeout(20000) }
-    )
+    const res = await fetch(`https://picsum.photos/seed/${seed}/${w}/${h}`, {
+      redirect: 'follow',
+      signal: AbortSignal.timeout(5000),
+    })
     if (!res.ok) return null
     const buf = await res.arrayBuffer()
     if (buf.byteLength < 1000) return null
@@ -65,10 +75,21 @@ function imageFormData(fields, images) {
 }
 
 async function main() {
+  if (!PB_SUPERUSER_EMAIL || !PB_SUPERUSER_PASSWORD) {
+    throw new Error('请设置 PB_SUPERUSER_EMAIL 和 PB_SUPERUSER_PASSWORD')
+  }
+  for (const role of ['DEMO', 'SELLER']) {
+    if (
+      Boolean(process.env[`PB_${role}_EMAIL`]) !==
+      Boolean(process.env[`PB_${role}_PASSWORD`])
+    ) {
+      throw new Error(`请同时设置 PB_${role}_EMAIL 和 PB_${role}_PASSWORD`)
+    }
+  }
   console.log('>> 认证超级用户...')
   const auth = await api('/api/collections/_superusers/auth-with-password', {
     method: 'POST',
-    body: { identity: SUPERUSER_EMAIL, password: SUPERUSER_PASS },
+    body: { identity: PB_SUPERUSER_EMAIL, password: PB_SUPERUSER_PASSWORD },
   })
   TOKEN = auth.token
 
@@ -84,20 +105,16 @@ async function main() {
     { name: '美妆个护', slug: 'beauty', sort: 7 },
     { name: '其他', slug: 'others', sort: 8 },
   ]
-  const existingCats = await api('/api/collections/categories/records', {
-    method: 'GET',
-  })
   const categories = {}
-  if (existingCats.totalItems === 0) {
-    for (const c of categoryDefs) {
-      const rec = await api('/api/collections/categories/records', {
+  for (const category of categoryDefs) {
+    const existing = await findRecord('categories', { slug: category.slug })
+    const record =
+      existing ??
+      (await api('/api/collections/categories/records', {
         method: 'POST',
-        body: c,
-      })
-      categories[c.slug] = rec.id
-    }
-  } else {
-    for (const c of existingCats.items) categories[c.slug] = c.id
+        body: category,
+      }))
+    categories[category.slug] = record.id
   }
   console.log('   分类就绪:', Object.keys(categories).join(', '))
 
@@ -105,7 +122,7 @@ async function main() {
   console.log('>> 创建测试用户...')
   const userDefs = [
     {
-      email: 'xiaoyu@campus.test',
+      email: SELLER_EMAIL,
       name: '小鱼',
       nickname: '小鱼爱自习',
       campus: '东校区',
@@ -141,46 +158,42 @@ async function main() {
       bio: '健身三年，器材低价转。',
     },
     {
-      email: 'demo@campus.test',
+      email: DEMO_EMAIL,
       name: '演示账号',
       nickname: '校园淘客',
       campus: '东校区',
       phone: '13800000005',
       wechat: 'demo05',
-      bio: '这是演示账号，密码 Test123456!',
+      bio: '喜欢逛校园集市，找教材和好用的二手数码。',
     },
   ]
   const users = {}
-  for (const u of userDefs) {
-    let rec
-    try {
+  const passwords = {
+    [DEMO_EMAIL]: process.env.PB_DEMO_PASSWORD,
+    [SELLER_EMAIL]: process.env.PB_SELLER_PASSWORD,
+  }
+  for (const [index, u] of userDefs.entries()) {
+    let rec = await findRecord('users', { email: u.email })
+    if (!rec) {
+      const password = passwords[u.email] || TEST_USER_PASS
       rec = await api('/api/collections/users/records', {
         method: 'POST',
         body: {
           ...u,
-          password: TEST_USER_PASS,
-          passwordConfirm: TEST_USER_PASS,
+          password,
+          passwordConfirm: password,
           verified: true,
         },
       })
-      console.log(`   + ${u.email}`)
-    } catch (e) {
-      // 已存在则查找
-      const found = await api(
-        `/api/collections/users/records?filter=(email='${u.email}')`
-      )
-      if (found.items.length > 0) rec = found.items[0]
-      else throw e
-    }
-    // avatar
-    const av = await fetchImage(`avatar-${u.email}`, 200, 200)
-    if (av) {
-      const fd = new FormData()
-      fd.append('avatar', av, 'avatar.jpg')
-      await api(`/api/collections/users/records/${rec.id}`, {
-        method: 'PATCH',
-        formData: fd,
-      })
+      const avatar = await fetchImage(`campus-avatar-${index}`, 200, 200)
+      if (avatar) {
+        const fd = new FormData()
+        fd.append('avatar', avatar, 'avatar.jpg')
+        await api(`/api/collections/users/records/${rec.id}`, {
+          method: 'PATCH',
+          formData: fd,
+        })
+      }
     }
     users[u.email] = rec.id
   }
@@ -196,7 +209,7 @@ async function main() {
       originalPrice: 98,
       condition: '几乎全新',
       category: 'books',
-      seller: 'xiaoyu@campus.test',
+      seller: SELLER_EMAIL,
       location: '东区宿舍6栋',
       images: 2,
     },
@@ -208,7 +221,7 @@ async function main() {
       originalPrice: 998,
       condition: '轻微使用痕迹',
       category: 'electronics',
-      seller: 'xiaoyu@campus.test',
+      seller: SELLER_EMAIL,
       location: '东区宿舍6栋',
       images: 3,
     },
@@ -219,7 +232,7 @@ async function main() {
       originalPrice: 199,
       condition: '轻微使用痕迹',
       category: 'daily',
-      seller: 'xiaoyu@campus.test',
+      seller: SELLER_EMAIL,
       location: '东区宿舍6栋',
       images: 1,
     },
@@ -318,7 +331,7 @@ async function main() {
       originalPrice: 1280,
       condition: '几乎全新',
       category: 'fashion',
-      seller: 'xiaoyu@campus.test',
+      seller: SELLER_EMAIL,
       location: '东区宿舍6栋',
       images: 2,
     },
@@ -340,7 +353,7 @@ async function main() {
       originalPrice: 128,
       condition: '几乎全新',
       category: 'music-art',
-      seller: 'xiaoyu@campus.test',
+      seller: SELLER_EMAIL,
       location: '东区宿舍6栋',
       images: 1,
     },
@@ -351,7 +364,7 @@ async function main() {
       originalPrice: 399,
       condition: '轻微使用痕迹',
       category: 'daily',
-      seller: 'xiaoyu@campus.test',
+      seller: SELLER_EMAIL,
       location: '东区宿舍6栋',
       images: 2,
     },
@@ -401,20 +414,17 @@ async function main() {
     },
   ]
 
-  const existingItems = await api('/api/collections/items/records', {
-    method: 'GET',
-  })
   const createdItems = []
-  if (existingItems.totalItems === 0) {
-    let n = 0
-    for (const def of itemDefs) {
-      n += 1
-      const imgs = []
-      for (let i = 0; i < def.images; i++) {
-        const blob = await fetchImage(`item-${n}-${i}`)
-        imgs.push(blob)
-      }
-      const rec = await api('/api/collections/items/records', {
+  for (const [index, def] of itemDefs.entries()) {
+    const seller = users[def.seller]
+    let record = await findRecord('items', { title: def.title, seller })
+    if (!record) {
+      const images = await Promise.all(
+        Array.from({ length: def.images }, (_, image) =>
+          fetchImage(`item-${index + 1}-${image}`)
+        )
+      )
+      record = await api('/api/collections/items/records', {
         method: 'POST',
         formData: imageFormData(
           {
@@ -424,70 +434,54 @@ async function main() {
             originalPrice: def.originalPrice,
             condition: def.condition,
             category: categories[def.category],
-            seller: users[def.seller],
+            seller,
             location: def.location,
             status: 'on_sale',
             views: Math.floor(Math.random() * 300) + 12,
           },
-          imgs
+          images
         ),
       })
-      createdItems.push({ id: rec.id, ...def, sellerId: users[def.seller] })
       process.stdout.write(`   + ${def.title}\n`)
     }
-  } else {
-    for (const it of existingItems.items) {
-      createdItems.push({
-        id: it.id,
-        title: it.title,
-        category: Object.keys(categories).find(
-          (k) => categories[k] === it.category
-        ),
-        sellerId: it.seller,
-      })
-    }
+    createdItems.push(record)
   }
 
   // ---------- 收藏 & 订单（演示数据） ----------
-  if (createdItems.length > 0) {
-    const demoUserId = users['demo@campus.test']
-    console.log('>> 创建演示收藏与订单...')
-    for (const target of createdItems.slice(0, 3)) {
-      if (target.sellerId === demoUserId) continue
-      try {
-        await api('/api/collections/favorites/records', {
-          method: 'POST',
-          body: { user: demoUserId, item: target.id },
-        })
-      } catch {
-        /* 已存在 */
-      }
+  const buyer = users[DEMO_EMAIL]
+  const otherItems = createdItems.filter((item) => item.seller !== buyer)
+  console.log('>> 创建演示收藏与订单...')
+  for (const item of otherItems.slice(0, 3)) {
+    const favorite = { user: buyer, item: item.id }
+    if (!(await findRecord('favorites', favorite))) {
+      await api('/api/collections/favorites/records', {
+        method: 'POST',
+        body: favorite,
+      })
     }
-    const orderTarget = createdItems.find(
-      (i) => i.sellerId && i.sellerId !== demoUserId
-    )
-    if (orderTarget) {
-      try {
-        await api('/api/collections/orders/records', {
-          method: 'POST',
-          body: {
-            item: orderTarget.id,
-            buyer: demoUserId,
-            seller: orderTarget.sellerId,
-            price: orderTarget.price,
-            message: '同学你好，我想要这个，今晚可以东区食堂门口面交吗？',
-            status: 'pending',
-          },
-        })
-      } catch {
-        /* 已存在 */
-      }
-    }
+  }
+  const orderTarget = otherItems[0]
+  if (
+    orderTarget?.status === 'on_sale' &&
+    !(await findRecord('orders', { buyer, item: orderTarget.id }))
+  ) {
+    await api('/api/collections/orders/records', {
+      method: 'POST',
+      body: {
+        item: orderTarget.id,
+        buyer,
+        seller: orderTarget.seller,
+        price: orderTarget.price,
+        message: '同学你好，我想要这个，今晚可以东区食堂门口面交吗？',
+        status: 'pending',
+      },
+    })
   }
 
   console.log('\n✅ Seed 完成!')
-  console.log('   演示账号: demo@campus.test / Test123456!')
-  console.log(`   用户 ${Object.keys(users).length} 个, 商品 ${createdItems.length} 件`)
+  console.log(
+    `   用户 ${Object.keys(users).length} 个, 商品 ${createdItems.length} 件`
+  )
 }
 
 main().catch((e) => {
