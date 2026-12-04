@@ -6,7 +6,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { ImagePlus, Loader2, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
+import { useAuthStore } from '@/stores/auth-store'
 import {
+  CAMPUSES,
   pb,
   pbFileUrl,
   formatPrice,
@@ -67,6 +69,12 @@ const formSchema = z.object({
       '请输入有效价格'
     ),
   condition: z.string().min(1, '请选择成色'),
+  campus: z
+    .string()
+    .refine(
+      (value) => CAMPUSES.some((campus) => campus === value),
+      '请选择所在校区'
+    ),
   location: z.string().max(100, '位置最多 100 个字符').optional(),
 })
 
@@ -80,10 +88,20 @@ function getRecommendedRange(originalPrice: string) {
   return { min: round(n * 0.4), max: round(n * 0.6) }
 }
 
-export function ItemForm({ itemId }: { itemId?: string }) {
+export function ItemForm({
+  itemId,
+  prefillTitle,
+  prefillCategory,
+}: {
+  itemId?: string
+  prefillTitle?: string
+  prefillCategory?: string
+}) {
   const navigate = useNavigate()
   const qc = useQueryClient()
+  const user = useAuthStore((s) => s.auth.user)
   const isEdit = !!itemId
+  const restrictedCreate = !isEdit && user?.marketRestricted === true
   const fileInputRef = useRef<HTMLInputElement>(null)
   const previewUrls = useRef(new Set<string>())
 
@@ -103,12 +121,13 @@ export function ItemForm({ itemId }: { itemId?: string }) {
   const form = useForm<ItemFormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      title: '',
+      title: prefillTitle ?? '',
       description: '',
-      category: '',
+      category: prefillCategory ?? '',
       price: '',
       originalPrice: '',
       condition: '',
+      campus: CAMPUSES.find((campus) => campus === user?.campus) ?? '',
       location: '',
     },
   })
@@ -134,6 +153,10 @@ export function ItemForm({ itemId }: { itemId?: string }) {
           price: String(item.price),
           originalPrice: item.originalPrice ? String(item.originalPrice) : '',
           condition: item.condition,
+          campus:
+            item.campus ||
+            CAMPUSES.find((campus) => campus === pb.authStore.record?.campus) ||
+            '',
           location: item.location ?? '',
         })
       })
@@ -189,6 +212,7 @@ export function ItemForm({ itemId }: { itemId?: string }) {
   }
 
   async function onSubmit(values: ItemFormValues) {
+    if (restrictedCreate || submitting) return
     if (totalImages === 0) {
       toast.error('请至少上传一张商品图片')
       return
@@ -202,6 +226,7 @@ export function ItemForm({ itemId }: { itemId?: string }) {
       fd.append('price', values.price)
       fd.append('originalPrice', values.originalPrice || '0')
       fd.append('condition', values.condition)
+      fd.append('campus', values.campus)
       fd.append('location', values.location || '')
 
       if (isEdit) {
@@ -224,11 +249,15 @@ export function ItemForm({ itemId }: { itemId?: string }) {
       qc.invalidateQueries({ queryKey: ['my-items'] })
       qc.invalidateQueries({ queryKey: ['market-items'] })
     } catch (err: unknown) {
-      const msg = String((err as { message?: string })?.message ?? '')
-      if (msg.includes('seller') || msg.includes('status')) {
-        toast.error('发布失败：登录状态异常，请重新登录后重试')
+      if (pb.authStore.record?.marketRestricted && !isEdit) {
+        toast.error('你的账号当前处于交易受限状态，暂时无法发布商品')
       } else {
-        toast.error(isEdit ? '更新失败，请重试' : '发布失败，请重试')
+        const msg = String((err as { message?: string })?.message ?? '')
+        if (msg.includes('seller') || msg.includes('status')) {
+          toast.error('发布失败：登录状态异常，请重新登录后重试')
+        } else {
+          toast.error(isEdit ? '更新失败，请重试' : '发布失败，请重试')
+        }
       }
     } finally {
       setSubmitting(false)
@@ -348,7 +377,51 @@ export function ItemForm({ itemId }: { itemId?: string }) {
               />
             </div>
 
-            <div className='grid gap-4 sm:grid-cols-3'>
+            <div className='grid gap-4 sm:grid-cols-2'>
+              <FormField
+                control={form.control}
+                name='campus'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>所在校区</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger className='w-full'>
+                          <SelectValue placeholder='选择校区' />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {CAMPUSES.map((c) => (
+                          <SelectItem key={c} value={c}>
+                            {c}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name='location'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>交易位置（选填）</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder='例如：中北5舍 / 秋林阁食堂门口'
+                        maxLength={100}
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <div className='grid gap-4 sm:grid-cols-2'>
               <FormField
                 control={form.control}
                 name='price'
@@ -390,23 +463,6 @@ export function ItemForm({ itemId }: { itemId?: string }) {
                     <FormLabel>原价（选填）</FormLabel>
                     <FormControl>
                       <Input placeholder='98' inputMode='decimal' {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name='location'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>交易位置（选填）</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder='例如：中北5舍 / 秋林阁食堂门口'
-                        maxLength={100}
-                        {...field}
-                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -513,9 +569,13 @@ export function ItemForm({ itemId }: { itemId?: string }) {
           >
             取消
           </Button>
-          <Button type='submit' disabled={submitting}>
+          <Button type='submit' disabled={submitting || restrictedCreate}>
             {submitting ? <Loader2 className='animate-spin' /> : <Upload />}
-            {isEdit ? '保存修改' : '发布'}
+            {restrictedCreate
+              ? '账号受限，暂不可发布'
+              : isEdit
+                ? '保存修改'
+                : '发布'}
           </Button>
         </div>
       </form>

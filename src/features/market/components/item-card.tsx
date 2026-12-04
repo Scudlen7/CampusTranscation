@@ -109,6 +109,11 @@ export function ItemCard({
               {item.expand.category.name}
             </span>
           )}
+          {(item.campus || seller?.campus) && (
+            <span className='text-muted-foreground/70'>
+              {item.campus || seller?.campus}
+            </span>
+          )}
           {item.location && (
             <span className='flex items-center gap-0.5 truncate'>
               <MapPin className='size-3' />

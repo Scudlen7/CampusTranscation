@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2, Sparkles } from 'lucide-react'
+import { useAuthStore } from '@/stores/auth-store'
 import { type ExpandWish } from '@/lib/pb'
 import { Button } from '@/components/ui/button'
 import {
@@ -66,9 +67,11 @@ export function WishFormDialog({
   wish,
   initialTitle,
 }: WishFormDialogProps) {
+  const user = useAuthStore((s) => s.auth.user)
   const { data: categories } = useCategories()
   const saveWish = useSaveWish(wish?.id)
   const isEdit = !!wish
+  const restrictedCreate = !isEdit && user?.marketRestricted === true
 
   const form = useForm<WishFormValues>({
     resolver: zodResolver(wishSchema),
@@ -203,13 +206,16 @@ export function WishFormDialog({
               >
                 取消
               </Button>
-              <Button type='submit' disabled={saveWish.isPending}>
+              <Button
+                type='submit'
+                disabled={saveWish.isPending || restrictedCreate}
+              >
                 {saveWish.isPending ? (
                   <Loader2 className='animate-spin' />
                 ) : (
                   <Sparkles />
                 )}
-                {isEdit ? '保存修改' : '许愿'}
+                {restrictedCreate ? '账号受限' : isEdit ? '保存修改' : '许愿'}
               </Button>
             </DialogFooter>
           </form>

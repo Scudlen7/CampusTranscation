@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { z } from 'zod'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { Pencil, Search, SearchX, Sparkles } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
@@ -30,11 +29,6 @@ import { Main } from '@/components/layout/main'
 import { useCategories } from '@/features/market/api'
 import { useWishes } from './api'
 import { WishFormDialog } from './wish-form-dialog'
-
-export const wishesSearchSchema = z.object({
-  /** 从市场"没找到？去许愿"带入的搜索词，用于预填许愿标题 */
-  wish: z.string().optional(),
-})
 
 export function Wishes() {
   const navigate = useNavigate()
@@ -258,7 +252,15 @@ function WishCard({
             variant='outline'
             size='sm'
             className='h-7 px-2 text-xs'
-            onClick={() => navigate({ to: '/items/new' })}
+            onClick={() =>
+              navigate({
+                to: '/items/new',
+                search: {
+                  title: wish.title,
+                  category: wish.category || undefined,
+                },
+              })
+            }
           >
             我有，去发布
           </Button>

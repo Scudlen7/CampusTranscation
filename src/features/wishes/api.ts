@@ -1,7 +1,9 @@
 import { useEffect } from 'react'
+import { z } from 'zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ClientResponseError } from 'pocketbase'
 import { toast } from 'sonner'
+import { useAuthStore } from '@/stores/auth-store'
 import {
   pb,
   WISH_STATUS_LABELS,
@@ -11,11 +13,16 @@ import {
   type WishesRecord,
 } from '@/lib/pb'
 
+export const wishesSearchSchema = z.object({
+  /** 从市场"没找到？去许愿"带入的搜索词，用于预填许愿标题 */
+  wish: z.string().optional(),
+})
+
 // ---------------------------------------------------------------------------
 // 许愿墙（公开浏览）
 // ---------------------------------------------------------------------------
 
-export interface WishFilters {
+interface WishFilters {
   keyword?: string
   categoryId?: string
 }
@@ -33,7 +40,7 @@ export function useWishes(filters: WishFilters) {
         )
       }
       if (filters.categoryId) {
-        parts.push(`category = '${filters.categoryId}'`)
+        parts.push(pb.filter('category = {:cat}', { cat: filters.categoryId }))
       }
       return pb.collection('wishes').getList<ExpandWish>(1, 100, {
         filter: parts.join(' && '),
@@ -53,14 +60,16 @@ export function useMyWishes() {
     queryKey: ['my-wishes'],
     queryFn: async () =>
       pb.collection('wishes').getFullList<ExpandWish>({
-        filter: `user = '${pb.authStore.record?.id}'`,
+        filter: pb.filter('user = {:user}', {
+          user: pb.authStore.record?.id ?? '',
+        }),
         sort: '-created',
         expand: 'category',
       }),
   })
 }
 
-export interface WishFormValues {
+interface WishFormValues {
   title: string
   description: string
   category?: string
@@ -71,10 +80,14 @@ export function useSaveWish(wishId?: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (values: WishFormValues) => {
+      const category =
+        values.category && values.category !== '__none__'
+          ? values.category
+          : null
       const payload = {
         title: values.title,
         description: values.description || '',
-        category: values.category || null,
+        category,
         budgetMax: values.budgetMax ? Number(values.budgetMax) : null,
       }
       return wishId
@@ -93,6 +106,10 @@ export function useSaveWish(wishId?: string) {
       qc.invalidateQueries({ queryKey: ['wishes'] })
     },
     onError: (error) => {
+      if (pb.authStore.record?.marketRestricted && !wishId) {
+        toast.error('你的账号当前处于交易受限状态，暂时无法发布许愿')
+        return
+      }
       toast.error(
         error instanceof ClientResponseError && error.status === 400
           ? error.message
@@ -130,28 +147,34 @@ export function useDeleteWish() {
 }
 
 // ---------------------------------------------------------------------------
-// 通知（许愿匹配提醒）
+// 通知（许愿匹配 / 交易进展 / 商品留言提醒）
 // ---------------------------------------------------------------------------
 
-export function useNotifications() {
+export function useNotifications(open: boolean) {
+  const userId = useAuthStore((state) => state.auth.user?.id)
   return useQuery({
-    queryKey: ['notifications'],
+    queryKey: ['notifications', userId],
+    enabled: open && !!userId,
+    refetchInterval: 30_000,
     queryFn: async () =>
       pb.collection('notifications').getList<ExpandNotification>(1, 30, {
-        filter: `user = '${pb.authStore.record?.id}'`,
+        filter: pb.filter('user = {:user}', { user: userId }),
         sort: '-created',
-        expand: 'wish,item',
+        expand: 'wish,item,order',
       }),
   })
 }
 
 export function useUnreadNotificationCount() {
+  const userId = useAuthStore((state) => state.auth.user?.id)
   return useQuery({
-    queryKey: ['unread-notifications'],
+    queryKey: ['unread-notifications', userId],
+    enabled: !!userId,
+    refetchInterval: 30_000,
     queryFn: async () => {
       const result = await pb.collection('notifications').getList(1, 1, {
         filter: pb.filter('user = {:u} && read = false', {
-          u: pb.authStore.record?.id,
+          u: userId,
         }),
         fields: 'id',
       })
@@ -165,6 +188,7 @@ export function useMarkNotificationRead() {
   return useMutation({
     mutationFn: (id: string) =>
       pb.collection('notifications').update(id, { read: true }),
+    onError: () => toast.error('标记通知已读失败，请重试'),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ['unread-notifications'] })
       qc.invalidateQueries({ queryKey: ['notifications'] })
@@ -175,19 +199,11 @@ export function useMarkNotificationRead() {
 export function useMarkAllNotificationsRead() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async () => {
-      const unread = await pb
-        .collection('notifications')
-        .getFullList<ExpandNotification>(200, {
-          filter: `user = '${pb.authStore.record?.id}' && read = false`,
-          fields: 'id',
-        })
-      await Promise.all(
-        unread.map((n) =>
-          pb.collection('notifications').update(n.id, { read: true })
-        )
-      )
-    },
+    mutationFn: () =>
+      pb.send<{ updated: number }>('/api/notifications/read-all', {
+        method: 'POST',
+      }),
+    onError: () => toast.error('标记通知已读失败，请重试'),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ['unread-notifications'] })
       qc.invalidateQueries({ queryKey: ['notifications'] })
@@ -198,7 +214,9 @@ export function useMarkAllNotificationsRead() {
 /** 实时订阅：收到新通知时刷新列表与未读数 */
 export function useNotificationRealtime() {
   const qc = useQueryClient()
-  const userId = pb.authStore.record?.id
+  const userId = useAuthStore((state) =>
+    state.auth.user?.isAdmin ? undefined : state.auth.user?.id
+  )
   useEffect(() => {
     if (!userId) return
     let unsubscribe: (() => void) | undefined
@@ -209,10 +227,25 @@ export function useNotificationRealtime() {
       .subscribe<ExpandNotification>(
         '*',
         (event) => {
+          if (disposed || event.record.user !== userId) return
+          qc.invalidateQueries({ queryKey: ['notifications', userId] })
+          qc.invalidateQueries({ queryKey: ['unread-notifications', userId] })
           if (event.action !== 'create') return
-          if (event.record.user !== userId) return
-          qc.invalidateQueries({ queryKey: ['notifications'] })
-          qc.invalidateQueries({ queryKey: ['unread-notifications'] })
+          if (event.record.type === 'order_update') {
+            qc.invalidateQueries({ queryKey: ['my-orders'] })
+            qc.invalidateQueries({ queryKey: ['my-items'] })
+            qc.invalidateQueries({ queryKey: ['market-items'] })
+            qc.invalidateQueries({
+              queryKey: ['item', event.record.item],
+            })
+            qc.invalidateQueries({
+              queryKey: ['open-order', userId, event.record.item],
+            })
+          } else if (event.record.type === 'comment' && event.record.item) {
+            qc.invalidateQueries({
+              queryKey: ['item-comments', event.record.item],
+            })
+          }
           toast.info(event.record.message)
         },
         { filter: pb.filter('user = {:u}', { u: userId }) }

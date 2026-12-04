@@ -88,6 +88,19 @@ routerAdd(
       log.set('action', action)
       log.set('reason', reason.trim())
       tx.save(log)
+
+      if (kind === 'orders') {
+        const notify = require(`${__hooks}/lib/market-notification.js`)
+        for (const role of ['buyer', 'seller']) {
+          notify(tx, {
+            user: record.getString(role),
+            type: 'order_update',
+            item: record.getString('item'),
+            order: record.id,
+            message: `管理员已取消「${label}」的购买意向`,
+          })
+        }
+      }
     })
     return e.noContent(204)
   },

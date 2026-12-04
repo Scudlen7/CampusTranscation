@@ -64,15 +64,17 @@ node --env-file-if-exists=.env.local server/scripts/create-admin.mjs
 
 ## 功能与代码位置
 
-| 功能                                 | 代码位置                 |
-| ------------------------------------ | ------------------------ |
-| 注册、登录、登录后回跳               | `src/features/auth/`     |
-| 市场搜索、分类、价格与成色筛选、排序 | `src/features/market/`   |
-| 商品详情、多图上传、发布和编辑       | `src/features/items/`    |
-| 我的发布、收藏和交易                 | `src/features/my/`       |
-| 管理后台与内容审核                   | `src/features/admin/`    |
-| 个人资料、头像和密码                 | `src/features/settings/` |
-| PocketBase 集合结构和访问规则        | `server/pb_migrations/`  |
+| 功能                                   | 代码位置                                       |
+| -------------------------------------- | ---------------------------------------------- |
+| 注册、登录、登录后回跳                 | `src/features/auth/`                           |
+| 市场搜索、分类、校区、价格、成色与排序 | `src/features/market/`                         |
+| 商品详情、发布、多图上传、留言与编辑   | `src/features/items/`                          |
+| 许愿墙                                 | `src/features/wishes/`                         |
+| 许愿匹配、交易和留言通知               | `src/components/layout/notifications-bell.tsx` |
+| 我的发布、收藏和交易                   | `src/features/my/`                             |
+| 管理后台与内容审核                     | `src/features/admin/`                          |
+| 个人资料、头像、密码与通知偏好         | `src/features/settings/`                       |
+| PocketBase 集合结构、迁移与钩子规则    | `server/pb_migrations/`、`server/pb_hooks/`    |
 
 交易从买家发起意向开始。卖家接受后商品为已预订，交易完成后为已售，取消后可回到在售状态。
 

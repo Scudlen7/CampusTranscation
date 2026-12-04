@@ -240,9 +240,13 @@ export function MyItems() {
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
                             variant='destructive'
+                            disabled={item.status === 'reserved'}
                             onClick={() => setDeleteTarget(item)}
                           >
-                            <Trash2 /> 删除
+                            <Trash2 />{' '}
+                            {item.status === 'reserved'
+                              ? '已预订不可删除'
+                              : '删除'}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>

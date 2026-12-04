@@ -2,31 +2,32 @@ import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Bell, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
-import { pb, type UsersRecord } from '@/lib/pb'
+import { useAuthStore } from '@/stores/auth-store'
+import { pb } from '@/lib/pb'
 import { Switch } from '@/components/ui/switch'
 
-export function NotificationsForm() {
-  const user = pb.authStore.record as UsersRecord | null
-  // muteWishMatch 为 true 表示关闭提醒；页面上展示的是「开启提醒」
-  const [enabled, setEnabled] = useState(!(user?.muteWishMatch ?? false))
-  const [saving, setSaving] = useState(false)
+type Preference = 'muteWishMatch' | 'muteOrderUpdate'
 
-  async function toggle(nextEnabled: boolean) {
-    const previous = enabled
-    setEnabled(nextEnabled)
-    setSaving(true)
+export function NotificationsForm() {
+  const user = useAuthStore((state) => state.auth.user)
+  const [pending, setPending] = useState<{
+    field: Preference
+    enabled: boolean
+  }>()
+
+  async function toggle(field: Preference, enabled: boolean) {
+    if (!user || pending) return
+    setPending({ field, enabled })
     try {
-      await pb
-        .collection('users')
-        .update(user!.id, { muteWishMatch: !nextEnabled })
-      // 同步本地登录态，避免刷新后才生效
-      await pb.collection('users').authRefresh()
-      toast.success(nextEnabled ? '已开启许愿匹配提醒' : '已关闭许愿匹配提醒')
+      // PocketBase 会用保存结果更新当前账号的 authStore。
+      await pb.collection('users').update(user.id, { [field]: !enabled })
+      const label =
+        field === 'muteWishMatch' ? '许愿匹配提醒' : '交易与留言提醒'
+      toast.success(`已${enabled ? '开启' : '关闭'}${label}`)
     } catch {
-      setEnabled(previous)
       toast.error('保存失败，请重试')
     } finally {
-      setSaving(false)
+      setPending(undefined)
     }
   }
 
@@ -43,9 +44,13 @@ export function NotificationsForm() {
           </p>
         </div>
         <Switch
-          checked={enabled}
-          onCheckedChange={toggle}
-          disabled={saving}
+          checked={
+            pending?.field === 'muteWishMatch'
+              ? pending.enabled
+              : !user?.muteWishMatch
+          }
+          onCheckedChange={(enabled) => toggle('muteWishMatch', enabled)}
+          disabled={!user || !!pending}
           aria-label='许愿匹配提醒'
         />
       </div>
@@ -53,24 +58,29 @@ export function NotificationsForm() {
       <div className='flex flex-row items-center justify-between gap-4 rounded-lg border p-4'>
         <div className='space-y-0.5'>
           <div className='flex items-center gap-2 text-base font-medium'>
-            <Bell className='size-4 text-muted-foreground' />
-            交易进展提醒
+            <Bell className='size-4 text-primary' />
+            交易与留言提醒
           </div>
           <p className='text-sm text-muted-foreground'>
-            买家发起意向、卖家接受或完成交易的进展，可在
+            收到购买意向、意向状态变更或商品新留言时，通过页面顶部的铃铛提醒你。交易进展也可在
             <Link
               to='/my/orders'
               className='underline decoration-dashed underline-offset-4 hover:decoration-solid'
             >
               我的交易
             </Link>
-            中查看；主动推送将在后续版本提供
+            中查看
           </p>
         </div>
         <Switch
-          checked={false}
-          disabled
-          aria-label='交易进展提醒（即将推出）'
+          checked={
+            pending?.field === 'muteOrderUpdate'
+              ? pending.enabled
+              : !user?.muteOrderUpdate
+          }
+          onCheckedChange={(enabled) => toggle('muteOrderUpdate', enabled)}
+          disabled={!user || !!pending}
+          aria-label='交易与留言提醒'
         />
       </div>
 

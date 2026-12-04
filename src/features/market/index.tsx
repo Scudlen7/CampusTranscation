@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { z } from 'zod'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import {
   ChevronLeft,
@@ -12,7 +11,7 @@ import {
   usePreferencesStore,
   type MarketSort,
 } from '@/stores/preferences-store'
-import { ITEM_CONDITIONS } from '@/lib/pb'
+import { CAMPUSES, ITEM_CONDITIONS } from '@/lib/pb'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { Button } from '@/components/ui/button'
 import {
@@ -34,6 +33,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import {
+  type MarketSearch,
   useCategories,
   useMarketItems,
   useMyFavoriteIds,
@@ -41,21 +41,9 @@ import {
 } from './api'
 import { ItemCard } from './components/item-card'
 
-export const marketSearchSchema = z.object({
-  q: z.string().optional(),
-  cat: z.string().optional(),
-  cond: z.string().optional(),
-  min: z.string().optional(),
-  max: z.string().optional(),
-  sort: z.string().optional(),
-  page: z.number().optional(),
-})
-
-type MarketSearch = z.infer<typeof marketSearchSchema>
-
 export function Market() {
   const navigate = useNavigate()
-  const search = useSearch({ from: '/_authenticated/' }) as MarketSearch
+  const search = useSearch({ from: '/_authenticated/' })
 
   // 本地输入态（搜索/价格），防抖后写入 URL
   const [keyword, setKeyword] = useState(search.q ?? '')
@@ -75,6 +63,7 @@ export function Market() {
   const filters = {
     keyword: search.q,
     categoryId: search.cat,
+    campus: search.campus,
     condition: (search.cond ?? 'all') as
       | 'all'
       | (typeof ITEM_CONDITIONS)[number],
@@ -84,7 +73,10 @@ export function Market() {
     page: search.page ?? 1,
   }
 
-  const { data, isLoading } = useMarketItems(filters, pageSize)
+  const { data, isLoading, isError, refetch } = useMarketItems(
+    filters,
+    pageSize
+  )
 
   // 防抖同步搜索与价格到 URL
   useEffect(() => {
@@ -126,9 +118,7 @@ export function Market() {
     })
   }, [debouncedMax, navigate, search.max])
 
-  function setSearch(
-    patch: Partial<Record<string, string | number | undefined>>
-  ) {
+  function setSearch(patch: MarketSearch) {
     navigate({
       to: '/',
       search: (prev) => ({ ...prev, ...patch, page: undefined }),
@@ -196,12 +186,38 @@ export function Market() {
         {/* 筛选行 */}
         <div className='mb-6 flex flex-wrap items-center gap-2'>
           <Select
+            value={search.campus ?? 'all'}
+            onValueChange={(v) =>
+              setSearch({ campus: CAMPUSES.find((campus) => campus === v) })
+            }
+          >
+            <SelectTrigger
+              size='sm'
+              aria-label='筛选校区'
+              className='w-32 text-xs'
+            >
+              <SelectValue placeholder='校区' />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value='all'>全部校区</SelectItem>
+              {CAMPUSES.map((c) => (
+                <SelectItem key={c} value={c}>
+                  {c}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
             value={search.cond ?? 'all'}
             onValueChange={(v) =>
               setSearch({ cond: v === 'all' ? undefined : v })
             }
           >
-            <SelectTrigger size='sm' className='w-32 text-xs'>
+            <SelectTrigger
+              size='sm'
+              aria-label='筛选成色'
+              className='w-32 text-xs'
+            >
               <SelectValue placeholder='成色' />
             </SelectTrigger>
             <SelectContent>
@@ -235,7 +251,11 @@ export function Market() {
             value={search.sort ?? defaultSort}
             onValueChange={(v) => setSearch({ sort: v })}
           >
-            <SelectTrigger size='sm' className='ms-auto w-32 text-xs'>
+            <SelectTrigger
+              size='sm'
+              aria-label='排序方式'
+              className='ms-auto w-32 text-xs'
+            >
               <SelectValue placeholder='排序' />
             </SelectTrigger>
             <SelectContent>
@@ -253,6 +273,15 @@ export function Market() {
             {Array.from({ length: 8 }).map((_, i) => (
               <Skeleton key={i} className='h-72 rounded-xl' />
             ))}
+          </div>
+        ) : isError && !data ? (
+          <div className='grid justify-items-center gap-2 py-10'>
+            <p role='status' className='text-sm text-muted-foreground'>
+              商品加载失败
+            </p>
+            <Button variant='outline' size='sm' onClick={() => refetch()}>
+              重试
+            </Button>
           </div>
         ) : items.length === 0 ? (
           <Card className='border-dashed'>

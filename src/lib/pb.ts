@@ -1,4 +1,4 @@
-import PocketBase, { type RecordModel } from 'pocketbase'
+import PocketBase from 'pocketbase'
 
 const PB_URL = import.meta.env.VITE_POCKETBASE_URL || 'http://127.0.0.1:8090'
 
@@ -20,8 +20,11 @@ export interface UsersRecord {
   bio: string
   avatar: string
   isAdmin: boolean
+  marketRestricted: boolean
   /** 是否关闭"许愿匹配提醒" */
   muteWishMatch: boolean
+  /** 是否关闭"交易与留言提醒" */
+  muteOrderUpdate: boolean
   created: string
   updated: string
 }
@@ -67,6 +70,7 @@ export interface ItemsRecord {
   price: number
   originalPrice: number
   condition: ItemCondition
+  campus?: Campus | ''
   category: string // categories collection id
   seller: string // users collection id
   images: string[]
@@ -139,14 +143,29 @@ export interface WishesRecord {
   updated: string
 }
 
-/** 许愿匹配提醒 */
+export type NotificationType = 'wish_match' | 'order_update' | 'comment'
+
+/** 站内通知（许愿匹配 / 交易进展 / 商品留言） */
 export interface NotificationsRecord {
   id: string
   user: string
-  wish: string
+  type?: NotificationType
+  wish?: string
   item: string
+  order?: string
   message: string
   read: boolean
+  created: string
+  updated: string
+}
+
+/** 商品公开留言 */
+export interface ItemCommentsRecord {
+  id: string
+  item: string
+  user: string
+  content: string
+  moderationHidden: boolean
   created: string
   updated: string
 }
@@ -174,12 +193,18 @@ export type ExpandWish = WishesRecord & {
   userProfile?: ListingProfile
   expand?: { category?: CategoryRecord }
 }
-/** 通知（含关联的许愿与商品） */
+/** 通知（含关联的许愿、商品与交易） */
 export type ExpandNotification = NotificationsRecord & {
-  expand: { wish?: WishesRecord; item?: ExpandItemSeller }
+  expand?: {
+    wish?: WishesRecord
+    item?: ExpandItemSeller
+    order?: OrdersRecord
+  }
 }
-
-export type PbRecord = RecordModel
+/** 商品留言（含留言者公开资料） */
+export type ExpandItemComment = ItemCommentsRecord & {
+  userProfile?: ListingProfile
+}
 
 // ---------------------------------------------------------------------------
 // 工具函数

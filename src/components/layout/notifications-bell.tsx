@@ -13,7 +13,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import {
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
-  useNotificationRealtime,
   useNotifications,
   useUnreadNotificationCount,
 } from '@/features/wishes/api'
@@ -21,9 +20,8 @@ import {
 export function NotificationsBell() {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
-  useNotificationRealtime()
   const { data: unread = 0 } = useUnreadNotificationCount()
-  const { data, isLoading } = useNotifications()
+  const { data, isLoading, isError } = useNotifications(open)
   const markRead = useMarkNotificationRead()
   const markAll = useMarkAllNotificationsRead()
   const notifications = data?.items ?? []
@@ -72,12 +70,16 @@ export function NotificationsBell() {
             <Skeleton className='h-12' />
             <Skeleton className='h-12' />
           </div>
+        ) : isError && !data ? (
+          <p className='px-4 py-10 text-center text-sm text-muted-foreground'>
+            加载通知失败，请稍后再试
+          </p>
         ) : notifications.length === 0 ? (
           <div className='flex flex-col items-center gap-2 px-4 py-10 text-center text-sm text-muted-foreground'>
             <BellOff className='size-8' />
             暂无通知
             <span className='text-xs'>
-              许愿后，卖家发布相关商品时会在这里提醒你
+              许愿匹配、交易动态和商品新留言都会在这里提醒你
             </span>
           </div>
         ) : (
@@ -94,10 +96,20 @@ export function NotificationsBell() {
                       onClick={() => {
                         if (!n.read) markRead.mutate(n.id)
                         setOpen(false)
-                        if (item) {
+                        if (n.type === 'order_update') {
+                          navigate({
+                            to: '/my/orders',
+                            search: {
+                              tab:
+                                n.expand?.order?.seller === n.user
+                                  ? 'sold'
+                                  : 'bought',
+                            },
+                          })
+                        } else if (item || n.item) {
                           navigate({
                             to: '/items/$id',
-                            params: { id: item.id },
+                            params: { id: item?.id ?? n.item },
                           })
                         }
                       }}
@@ -139,12 +151,20 @@ export function NotificationsBell() {
           </ScrollArea>
         )}
 
-        <div className='border-t p-2 text-center'>
+        <div className='flex items-center justify-around border-t p-2 text-center'>
           <Link
             to='/my/wishes'
             className='text-xs text-muted-foreground hover:text-foreground hover:underline'
+            onClick={() => setOpen(false)}
           >
-            查看我的许愿
+            我的许愿
+          </Link>
+          <Link
+            to='/my/orders'
+            className='text-xs text-muted-foreground hover:text-foreground hover:underline'
+            onClick={() => setOpen(false)}
+          >
+            我的交易
           </Link>
         </div>
       </PopoverContent>

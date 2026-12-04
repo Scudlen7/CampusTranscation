@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { pb, type UsersRecord } from '@/lib/pb'
 
-export interface AuthUser {
+interface AuthUser {
   id: string
   email: string
   name: string
@@ -9,6 +9,9 @@ export interface AuthUser {
   campus: string
   avatar: string
   isAdmin: boolean
+  marketRestricted: boolean
+  muteWishMatch: boolean
+  muteOrderUpdate: boolean
 }
 
 interface AuthState {
@@ -32,6 +35,9 @@ function toAuthUser(record: unknown): AuthUser | null {
     campus: r.campus,
     avatar: r.avatar,
     isAdmin: r.isAdmin === true,
+    marketRestricted: r.marketRestricted === true,
+    muteWishMatch: r.muteWishMatch === true,
+    muteOrderUpdate: r.muteOrderUpdate === true,
   }
 }
 

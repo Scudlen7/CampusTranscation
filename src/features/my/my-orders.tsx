@@ -44,7 +44,15 @@ const STATUS_VARIANT: Record<
   cancelled: 'destructive',
 }
 
-export function MyOrders() {
+type OrderTab = 'bought' | 'sold'
+
+export function MyOrders({
+  tab,
+  onTabChange,
+}: {
+  tab: OrderTab
+  onTabChange: (tab: OrderTab) => void
+}) {
   const { auth } = useAuthStore()
   const { data, isLoading } = useMyOrders()
   const updateStatus = useUpdateOrderStatus()
@@ -53,7 +61,6 @@ export function MyOrders() {
   )
 
   const myId = auth.user?.id
-  const [tab, setTab] = useState<'bought' | 'sold'>('bought')
 
   const orders = useMemo(() => {
     const all = data?.items ?? []
@@ -78,7 +85,7 @@ export function MyOrders() {
           </div>
           <Tabs
             value={tab}
-            onValueChange={(v) => setTab(v as 'bought' | 'sold')}
+            onValueChange={(v) => onTabChange(v === 'sold' ? 'sold' : 'bought')}
           >
             <TabsList>
               <TabsTrigger value='bought'>
@@ -140,8 +147,10 @@ export function MyOrders() {
                         {counterpart?.id === myId
                           ? '我'
                           : userDisplayName(counterpart)}
-                        {counterpart?.phone ? ` · ${counterpart.phone}` : ''}
-                        {counterpart?.wechat
+                        {order.status !== 'cancelled' && counterpart?.phone
+                          ? ` · ${counterpart.phone}`
+                          : ''}
+                        {order.status !== 'cancelled' && counterpart?.wechat
                           ? ` · 微信 ${counterpart.wechat}`
                           : ''}
                       </span>
@@ -246,6 +255,11 @@ export function MyOrders() {
                         {order.status === 'completed' && (
                           <span className='flex items-center gap-1 text-xs text-muted-foreground'>
                             <Handshake className='size-3.5' /> 交易完成
+                          </span>
+                        )}
+                        {order.status === 'cancelled' && (
+                          <span className='text-xs text-muted-foreground'>
+                            已取消（联系方式已隐藏）
                           </span>
                         )}
                       </div>

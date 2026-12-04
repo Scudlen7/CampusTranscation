@@ -142,9 +142,22 @@ try {
     client.collection(record.collectionName).getOne(record.id)
 
   const item = await publish()
+  await seller
+    .collection('users')
+    .update(seller.authStore.record.id, {
+      phone: '13800138000',
+      wechat: 'seller_wx',
+    })
   const accepted = await createIntent(buyer, item)
   const pending = await createIntent(other, item)
   await seller.collection('orders').update(accepted.id, { status: 'accepted' })
+  assert.equal(
+    (await view(buyer, accepted)).sellerProfile.phone,
+    '13800138000'
+  )
+  await assert.rejects(seller.collection('items').delete(item.id), {
+    status: 400,
+  })
   await assert.rejects(moderate(seller, item, true), { status: 403 })
   await assert.rejects(act(admin, item, 'hide', '  '), { status: 400 })
   await moderate(admin, item, true)
@@ -172,6 +185,11 @@ try {
     .update(item.id, { description: '编辑后依旧隐藏' })
   assert.equal((await view(admin, item)).moderationHidden, true)
   await buyer.collection('orders').update(accepted.id, { status: 'cancelled' })
+  const cancelledOrder = await view(buyer, accepted)
+  assert(
+    !('phone' in cancelledOrder.sellerProfile) &&
+      !('wechat' in cancelledOrder.sellerProfile)
+  )
   await assert.rejects(
     seller.collection('orders').update(pending.id, { status: 'accepted' }),
     { status: 400 }
@@ -196,16 +214,74 @@ try {
   )
   await publish()
   assert.equal(
-    (await buyer.collection('notifications').getList()).totalItems,
+    (
+      await buyer
+        .collection('notifications')
+        .getList(1, 10, { filter: "type = 'wish_match'" })
+    ).totalItems,
     0
   )
   await moderate(admin, wish, false)
   assert.equal((await view(publicClient, wish)).status, 'open')
   await publish()
   assert.equal(
-    (await buyer.collection('notifications').getList()).totalItems,
+    (
+      await buyer
+        .collection('notifications')
+        .getList(1, 10, { filter: "type = 'wish_match'" })
+    ).totalItems,
     1
   )
+  assert(
+    (
+      await buyer
+        .collection('notifications')
+        .getList(1, 10, { filter: "type = 'order_update'" })
+    ).totalItems >= 1
+  )
+  await buyer.send('/api/notifications/read-all', { method: 'POST' })
+  assert.equal(
+    (
+      await buyer
+        .collection('notifications')
+        .getList(1, 10, { filter: 'read = false' })
+    ).totalItems,
+    0
+  )
+
+  const freshForComment = await publish()
+  const createComment = (content) =>
+    buyer.collection('item_comments').create({
+      item: freshForComment.id,
+      user: buyer.authStore.record.id,
+      content,
+    })
+  await assert.rejects(createComment('  '), { status: 400 })
+  const commentText = '问'.repeat(300)
+  const comment = await createComment(commentText)
+  assert.equal(comment.content, commentText)
+  const listedComment = (
+    await other
+      .collection('item_comments')
+      .getList(1, 10, { filter: `item = '${freshForComment.id}'` })
+  ).items[0]
+  assert.equal(listedComment.userProfile.id, buyer.authStore.record.id)
+  await seller.collection('item_comments').delete(comment.id)
+  const commentNotifications = () =>
+    seller.collection('notifications').getFullList({
+      filter: seller.filter("type = 'comment' && item = {:item}", {
+        item: freshForComment.id,
+      }),
+    })
+  assert.equal((await commentNotifications()).length, 1)
+  await seller
+    .collection('users')
+    .update(seller.authStore.record.id, { muteOrderUpdate: true })
+  await createComment('请问支持明天中午面交吗？')
+  assert.equal((await commentNotifications()).length, 1)
+  await seller
+    .collection('users')
+    .update(seller.authStore.record.id, { muteOrderUpdate: false })
 
   for (const collection of [
     'admin_accounts',
@@ -253,8 +329,22 @@ try {
   assert.equal((await publish()).status, 'on_sale')
 
   await assert.rejects(act(buyer, pending, 'cancel'), { status: 403 })
+  const countOrderNotifications = async (client) =>
+    (
+      await client.collection('notifications').getList(1, 1, {
+        filter: client.filter("type = 'order_update' && order = {:order}", {
+          order: pending.id,
+        }),
+      })
+    ).totalItems
+  const [sellerNotices, buyerNotices] = await Promise.all([
+    countOrderNotifications(seller),
+    countOrderNotifications(other),
+  ])
   await act(admin, pending, 'cancel', '违规意向')
   await act(admin, pending, 'cancel', '重复提交')
+  assert.equal(await countOrderNotifications(seller), sellerNotices + 1)
+  assert.equal(await countOrderNotifications(other), buyerNotices + 1)
   assert.equal((await view(other, pending)).status, 'cancelled')
   assert.equal((await view(seller, item)).status, 'on_sale')
   await act(admin, buyer.authStore.record, 'unrestrict')
@@ -288,7 +378,7 @@ try {
 
   assert.deepEqual(await admin.send(overviewPath), {
     users: 4,
-    items: 4,
+    items: 5,
     wishes: 1,
     orders: 3,
   })
@@ -299,7 +389,7 @@ try {
     (await admin.collection('admin_accounts').getList()).totalItems,
     0
   )
-  console.log('后台明细、账号限制、内容审核、交易取消与处置记录回归检查通过。')
+  console.log('后台处置、交易、商品留言与通知回归检查通过。')
 } finally {
   if (backend && backend.exitCode === null) {
     const stopped = once(backend, 'exit')

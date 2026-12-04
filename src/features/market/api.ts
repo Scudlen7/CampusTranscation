@@ -1,18 +1,39 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { z } from 'zod'
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { ClientResponseError } from 'pocketbase'
 import { toast } from 'sonner'
 import {
+  CAMPUSES,
   pb,
+  type Campus,
   type CategoryRecord,
   type ExpandFavoriteItem,
+  type ExpandItemComment,
   type ExpandItemSeller,
   type ExpandOrderRelations,
   type FavoritesRecord,
   type ItemCondition,
   type ItemsRecord,
   type OrderStatus,
-  type UsersRecord,
 } from '@/lib/pb'
+
+export const marketSearchSchema = z.object({
+  q: z.string().optional(),
+  cat: z.string().optional(),
+  campus: z.enum(CAMPUSES).optional().catch(undefined),
+  cond: z.string().optional(),
+  min: z.string().optional(),
+  max: z.string().optional(),
+  sort: z.string().optional(),
+  page: z.number().int().positive().optional().catch(undefined),
+})
+
+export type MarketSearch = z.infer<typeof marketSearchSchema>
 
 // ---------------------------------------------------------------------------
 // 分类
@@ -33,9 +54,10 @@ export function useCategories() {
 // 市场列表
 // ---------------------------------------------------------------------------
 
-export interface MarketFilters {
+interface MarketFilters {
   keyword?: string
   categoryId?: string
+  campus?: Campus
   condition?: ItemCondition | 'all'
   minPrice?: number
   maxPrice?: number
@@ -45,21 +67,29 @@ export interface MarketFilters {
 
 function buildMarketFilter(f: MarketFilters): string {
   const parts = ["status = 'on_sale'", 'moderationHidden = false']
-  if (f.keyword)
+  if (f.keyword) {
     parts.push(
       pb.filter('(title ~ {:keyword} || description ~ {:keyword})', {
         keyword: f.keyword,
       })
     )
-  if (f.categoryId) parts.push(`category = '${f.categoryId}'`)
+  }
+  if (f.categoryId) {
+    parts.push(pb.filter('category = {:category}', { category: f.categoryId }))
+  }
+  if (f.campus) {
+    parts.push(pb.filter('campus = {:campus}', { campus: f.campus }))
+  }
   if (f.condition && f.condition !== 'all') {
-    parts.push(`condition = '${f.condition}'`)
+    parts.push(
+      pb.filter('condition = {:condition}', { condition: f.condition })
+    )
   }
-  if (f.minPrice !== undefined && !Number.isNaN(f.minPrice)) {
-    parts.push(`price >= ${f.minPrice}`)
+  if (f.minPrice !== undefined && Number.isFinite(f.minPrice)) {
+    parts.push(pb.filter('price >= {:minPrice}', { minPrice: f.minPrice }))
   }
-  if (f.maxPrice !== undefined && !Number.isNaN(f.maxPrice)) {
-    parts.push(`price <= ${f.maxPrice}`)
+  if (f.maxPrice !== undefined && Number.isFinite(f.maxPrice)) {
+    parts.push(pb.filter('price <= {:maxPrice}', { maxPrice: f.maxPrice }))
   }
   return parts.join(' && ')
 }
@@ -71,7 +101,7 @@ const SORT_MAP: Record<string, string> = {
   popular: '-views',
 }
 
-export const PAGE_SIZE = 12
+const PAGE_SIZE = 12
 
 export function useMarketItems(filters: MarketFilters, pageSize = PAGE_SIZE) {
   return useQuery({
@@ -120,6 +150,66 @@ export function useTrackView(id: string) {
 }
 
 // ---------------------------------------------------------------------------
+// 商品公开留言
+// ---------------------------------------------------------------------------
+
+export function useItemComments(itemId: string, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: ['item-comments', itemId],
+    enabled,
+    initialPageParam: 1,
+    queryFn: async ({ pageParam, signal }) =>
+      pb.collection('item_comments').getList<ExpandItemComment>(pageParam, 50, {
+        filter: pb.filter('item = {:item}', { item: itemId }),
+        sort: '-created,-id',
+        signal,
+      }),
+    getNextPageParam: ({ page, totalPages }) =>
+      page < totalPages ? page + 1 : undefined,
+  })
+}
+
+export function useCreateItemComment(itemId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (content: string) =>
+      pb.collection('item_comments').create({
+        item: itemId,
+        user: pb.authStore.record?.id,
+        content,
+      }),
+    onSuccess: () => {
+      toast.success('留言已发送')
+      qc.invalidateQueries({ queryKey: ['item-comments', itemId] })
+    },
+    onError: (error) => {
+      if (pb.authStore.record?.marketRestricted) {
+        toast.error('你的账号当前处于交易受限状态，暂不可发表留言')
+        return
+      }
+      toast.error(
+        error instanceof ClientResponseError && error.status === 400
+          ? error.message
+          : '留言发送失败，请重试'
+      )
+    },
+  })
+}
+
+export function useDeleteItemComment(itemId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (commentId: string) =>
+      pb.collection('item_comments').delete(commentId),
+    onSuccess: () => {
+      toast.success('留言已删除')
+      qc.invalidateQueries({ queryKey: ['item-comments', itemId] })
+    },
+    onError: () => toast.error('删除失败，请重试'),
+  })
+}
+
+// ---------------------------------------------------------------------------
 // 收藏
 // ---------------------------------------------------------------------------
 
@@ -130,7 +220,9 @@ export function useMyFavoriteIds() {
       const recs = await pb
         .collection('favorites')
         .getFullList<FavoritesRecord>({
-          filter: `user = '${pb.authStore.record?.id}'`,
+          filter: pb.filter('user = {:user}', {
+            user: pb.authStore.record?.id ?? '',
+          }),
           fields: 'id,item',
         })
       return new Set(recs.map((r) => r.item))
@@ -153,7 +245,10 @@ export function useToggleFavorite() {
         const existing = await pb
           .collection('favorites')
           .getFirstListItem<FavoritesRecord>(
-            `user = '${userId}' && item = '${itemId}'`
+            pb.filter('user = {:user} && item = {:item}', {
+              user: userId,
+              item: itemId,
+            })
           )
         await pb.collection('favorites').delete(existing.id)
         return { favorited: false }
@@ -175,7 +270,9 @@ export function useMyFavorites() {
     queryKey: ['my-favorites'],
     queryFn: async () =>
       pb.collection('favorites').getList<ExpandFavoriteItem>(1, 60, {
-        filter: `user = '${pb.authStore.record?.id}'`,
+        filter: pb.filter('user = {:user}', {
+          user: pb.authStore.record?.id ?? '',
+        }),
         sort: '-created',
         expand: 'item,item.category',
       }),
@@ -191,7 +288,9 @@ export function useMyItems() {
     queryKey: ['my-items'],
     queryFn: async () =>
       pb.collection('items').getFullList<ExpandItemSeller>({
-        filter: `seller = '${pb.authStore.record?.id}'`,
+        filter: pb.filter('seller = {:seller}', {
+          seller: pb.authStore.record?.id ?? '',
+        }),
         sort: '-created',
         expand: 'category',
       }),
@@ -207,7 +306,12 @@ export function useDeleteItem() {
       qc.invalidateQueries({ queryKey: ['my-items'] })
       qc.invalidateQueries({ queryKey: ['market-items'] })
     },
-    onError: () => toast.error('删除失败，请重试'),
+    onError: (error) =>
+      toast.error(
+        error instanceof ClientResponseError && error.status === 400
+          ? error.message
+          : '删除失败，请重试'
+      ),
   })
 }
 
@@ -281,16 +385,20 @@ export function useCreateOrder() {
       })
     },
     onSuccess: () => {
-      toast.success('已向卖家发送购买意向，请在「我的交易」中查看进展')
+      toast.success('已向卖家发送购买意向，请在「我的交易」查看进展')
       qc.invalidateQueries({ queryKey: ['my-orders'] })
       qc.invalidateQueries({ queryKey: ['open-order'] })
     },
     onError: (error) => {
-      toast.error(
-        error instanceof ClientResponseError && error.status === 400
-          ? error.message
-          : '下单失败，请重试'
-      )
+      if (pb.authStore.record?.marketRestricted) {
+        toast.error('你的账号当前处于交易受限状态，暂不可发起新购买意向')
+      } else {
+        toast.error(
+          error instanceof ClientResponseError && error.status === 400
+            ? error.message
+            : '下单失败，请重试'
+        )
+      }
       qc.invalidateQueries({ queryKey: ['open-order'] })
       qc.invalidateQueries({ queryKey: ['item'] })
     },
@@ -301,9 +409,9 @@ export function useMyOrders() {
   return useQuery({
     queryKey: ['my-orders'],
     queryFn: async () => {
-      const uid = pb.authStore.record?.id
+      const uid = pb.authStore.record?.id ?? ''
       return pb.collection('orders').getList<ExpandOrderRelations>(1, 60, {
-        filter: `buyer = '${uid}' || seller = '${uid}'`,
+        filter: pb.filter('buyer = {:uid} || seller = {:uid}', { uid }),
         sort: '-created',
         expand: 'item',
       })
@@ -343,18 +451,5 @@ export function useUpdateOrderStatus() {
       )
       qc.invalidateQueries({ queryKey: ['my-orders'] })
     },
-  })
-}
-
-// ---------------------------------------------------------------------------
-// 用户
-// ---------------------------------------------------------------------------
-
-export function useUser(id: string | undefined) {
-  return useQuery({
-    queryKey: ['user', id],
-    queryFn: async () =>
-      pb.collection('users').getOne<UsersRecord>(id as string),
-    enabled: !!id,
   })
 }
