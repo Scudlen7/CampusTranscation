@@ -1,9 +1,21 @@
-import PocketBase from 'pocketbase'
+import PocketBase, { type SendOptions } from 'pocketbase'
 
 const PB_URL = import.meta.env.VITE_POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 export const pb = new PocketBase(PB_URL)
 pb.autoCancellation(false)
+pb.autoClearAuthStore(false)
+pb.afterSend = (response, data, options?: SendOptions) => {
+  // 旧请求返回 401 时，用户可能已经重新登录。
+  if (
+    response.status === 401 &&
+    pb.authStore.token &&
+    new Headers(options?.headers).get('Authorization') === pb.authStore.token
+  ) {
+    pb.authStore.clear()
+  }
+  return data
+}
 
 // ---------------------------------------------------------------------------
 // 类型定义（与 server/pb_migrations 中的集合结构对应）

@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import PocketBase from 'pocketbase'
+import PocketBase, { getTokenPayload } from 'pocketbase'
 
 const server = fileURLToPath(new URL('../', import.meta.url))
 const pocketbase = join(
@@ -88,6 +88,14 @@ try {
     .collection('users')
     .authWithPassword(adminEmail, password)
   assert.equal(adminUser.isAdmin, true)
+  for (const client of [seller, admin]) {
+    const token = client.authStore.token
+    const { exp, refreshable } = getTokenPayload(token)
+    const remaining = exp - Math.floor(Date.now() / 1000)
+    assert.equal(refreshable, false)
+    assert(remaining > 7140 && remaining <= 7200)
+    assert.equal((await client.collection('users').authRefresh()).token, token)
+  }
   await superuser
     .collection('_superusers')
     .authWithPassword(superuserEmail, password)
@@ -382,6 +390,42 @@ try {
     wishes: 1,
     orders: 3,
   })
+
+  const shortSession = await superuser
+    .collection('users')
+    .impersonate(adminUser.id, 4)
+  const { exp } = getTokenPayload(shortSession.authStore.token)
+  const stream = await fetch(`${url}/api/realtime`, {
+    signal: AbortSignal.timeout(8000),
+  })
+  assert.equal(stream.status, 200)
+  const events = stream.body.pipeThrough(new TextDecoderStream()).getReader()
+  try {
+    let connect = ''
+    while (!connect.includes('\n\n')) {
+      const { value, done } = await events.read()
+      assert.equal(done, false)
+      connect += value
+    }
+    const { clientId } = JSON.parse(connect.match(/^data:(.*)$/m)[1])
+    await shortSession.send('/api/realtime', {
+      method: 'POST',
+      body: { clientId, subscriptions: ['notifications/*'] },
+    })
+    await shortSession.send(overviewPath)
+    await setTimeout(exp * 1000 - Date.now() + 20)
+    await assert.rejects(shortSession.send(overviewPath), { status: 401 })
+    await superuser.collection('notifications').create({
+      user: adminUser.id,
+      item: item.id,
+      type: 'comment',
+      message: '会话已到期时发送的通知',
+    })
+    assert.equal((await events.read()).done, true)
+  } finally {
+    await events.cancel().catch(() => {})
+  }
+
   await superuser.collection('users').update(adminUser.id, { isAdmin: false })
   await assert.rejects(admin.send(overviewPath), { status: 403 })
   await assert.rejects(moderate(admin, item, true), { status: 403 })
@@ -389,7 +433,7 @@ try {
     (await admin.collection('admin_accounts').getList()).totalItems,
     0
   )
-  console.log('后台处置、交易、商品留言与通知回归检查通过。')
+  console.log('登录会话、后台处置、交易、商品留言与通知回归检查通过。')
 } finally {
   if (backend && backend.exitCode === null) {
     const stopped = once(backend, 'exit')

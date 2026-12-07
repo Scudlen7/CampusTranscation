@@ -75,7 +75,6 @@ export function ProfileForm() {
       const fd = new FormData()
       fd.append('avatar', file)
       await pb.collection('users').update(user!.id, fd)
-      await pb.collection('users').authRefresh()
       qc.invalidateQueries()
       toast.success('头像已更新')
     } catch {
@@ -95,7 +94,6 @@ export function ProfileForm() {
         wechat: values.wechat ?? '',
         bio: values.bio ?? '',
       })
-      await pb.collection('users').authRefresh()
       qc.invalidateQueries()
       toast.success('个人资料已保存')
     } catch {

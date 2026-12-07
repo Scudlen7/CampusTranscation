@@ -8,7 +8,7 @@ import {
 import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { ClientResponseError } from 'pocketbase'
 import { toast } from 'sonner'
-import { useAuthStore } from '@/stores/auth-store'
+import { watchSessionExpiration } from '@/lib/auth-session'
 import { handleServerError } from '@/lib/handle-server-error'
 import { pb } from '@/lib/pb'
 import { DirectionProvider } from './context/direction-provider'
@@ -42,26 +42,11 @@ const queryClient = new QueryClient({
   },
   queryCache: new QueryCache({
     onError: (error) => {
-      if (error instanceof ClientResponseError) {
-        if (error.status === 401) {
-          toast.error('登录状态已过期，请重新登录')
-          useAuthStore.getState().auth.reset()
-          const redirect = `${router.history.location.href}`
-          router.navigate({ to: '/sign-in', search: { redirect } })
-        }
-        if (error.status === 500) {
-          toast.error('服务器内部错误，请稍后重试')
-        }
+      if (error instanceof ClientResponseError && error.status === 500) {
+        toast.error('服务器内部错误，请稍后重试')
       }
     },
   }),
-})
-
-let accountId = pb.authStore.record?.id
-pb.authStore.onChange((_token, record) => {
-  if (record?.id === accountId) return
-  accountId = record?.id
-  queryClient.clear()
 })
 
 // Create a new router instance
@@ -71,6 +56,20 @@ const router = createRouter({
   defaultPreload: 'intent',
   defaultPreloadStaleTime: 0,
 })
+
+let accountId = pb.authStore.record?.id
+pb.authStore.onChange((_token, record) => {
+  if (record?.id === accountId) return
+  accountId = record?.id
+  queryClient.clear()
+  if (
+    !record &&
+    router.state.matches.some((match) => match.routeId === '/_authenticated')
+  ) {
+    void router.invalidate()
+  }
+})
+watchSessionExpiration()
 
 // Register the router instance for type safety
 declare module '@tanstack/react-router' {
