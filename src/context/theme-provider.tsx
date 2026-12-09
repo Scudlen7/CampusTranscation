@@ -12,6 +12,7 @@ export type Theme = 'dark' | 'light' | 'warm' | 'system'
 type ResolvedTheme = Exclude<Theme, 'system'>
 
 /** 主题切换菜单里的选项与显示名（顺序即菜单顺序） */
+// eslint-disable-next-line react-refresh/only-export-components
 export const THEME_LABELS: Record<Theme, string> = {
   light: '浅色',
   warm: '暖色',

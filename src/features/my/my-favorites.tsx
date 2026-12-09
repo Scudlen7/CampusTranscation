@@ -24,9 +24,14 @@ export function MyFavorites() {
   const { data: favoriteIds } = useMyFavoriteIds()
   const toggleFavorite = useToggleFavorite()
 
+  // 数据库已有唯一索引，这里再做一次按商品去重，兼容历史遗留数据
   const items = (data?.items ?? [])
     .map((fav) => fav.expand?.item)
     .filter((item): item is NonNullable<typeof item> => !!item)
+    .filter(
+      (item, index, list) =>
+        list.findIndex((other) => other.id === item.id) === index
+    )
 
   return (
     <>

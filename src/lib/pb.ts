@@ -186,7 +186,13 @@ type ListingProfile = Pick<
   UsersRecord,
   'id' | 'nickname' | 'avatar' | 'campus' | 'bio'
 >
-type TradeProfile = Pick<UsersRecord, 'id' | 'nickname' | 'phone' | 'wechat'>
+type TradeProfile = Pick<
+  UsersRecord,
+  'id' | 'nickname' | 'phone' | 'wechat'
+> & {
+  /** 钩子注入的展示名回退：没填昵称的同学用注册名 */
+  name?: string
+}
 
 export type ExpandItemSeller = ItemsRecord & {
   sellerProfile?: ListingProfile

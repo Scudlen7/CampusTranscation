@@ -37,10 +37,10 @@ onRecordEnrich(
     // 已取消的意向单不再暴露双方手机号与微信号，保护个人隐私
     const orderCancelled = !item && e.record.getString('status') === 'cancelled'
     const fields = item
-      ? ['nickname', 'avatar', 'campus', 'bio']
+      ? ['nickname', 'name', 'avatar', 'campus', 'bio']
       : orderCancelled
-        ? ['nickname']
-        : ['nickname', 'phone', 'wechat']
+        ? ['nickname', 'name']
+        : ['nickname', 'name', 'phone', 'wechat']
     const profile = { id }
     for (const field of fields) profile[field] = user.getString(field)
 

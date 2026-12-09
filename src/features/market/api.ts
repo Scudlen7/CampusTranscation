@@ -261,7 +261,16 @@ export function useToggleFavorite() {
       qc.invalidateQueries({ queryKey: ['my-favorite-ids'] })
       qc.invalidateQueries({ queryKey: ['my-favorites'] })
     },
-    onError: () => toast.error('操作失败，请重试'),
+    onError: (error: unknown) => {
+      // 唯一索引：并发连点时第二次会创建失败，此时状态已同步，提示即可
+      if (error instanceof ClientResponseError && error.status === 400) {
+        toast.info('这件商品已在收藏夹里了')
+        qc.invalidateQueries({ queryKey: ['my-favorite-ids'] })
+        qc.invalidateQueries({ queryKey: ['my-favorites'] })
+        return
+      }
+      toast.error('操作失败，请重试')
+    },
   })
 }
 
