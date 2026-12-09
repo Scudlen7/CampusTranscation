@@ -1,15 +1,19 @@
 import { Link } from '@tanstack/react-router'
 import {
   BadgeCheck,
+  Check,
   ChevronsUpDown,
   Heart,
   LogOut,
   Package,
+  Palette,
   Settings,
   ShoppingCart,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { userAvatarUrl, userDisplayName } from '@/lib/pb'
+import { cn } from '@/lib/utils'
+import { THEME_LABELS, useTheme, type Theme } from '@/context/theme-provider'
 import useDialogState from '@/hooks/use-dialog-state'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
@@ -19,6 +23,9 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
@@ -33,6 +40,7 @@ export function NavUser() {
   const { isMobile } = useSidebar()
   const [open, setOpen] = useDialogState()
   const { auth } = useAuthStore()
+  const { theme, resolvedTheme, setTheme } = useTheme()
   const user = auth.user
   const displayName = userDisplayName(user)
   const avatarUrl = userAvatarUrl(user)
@@ -125,6 +133,32 @@ export function NavUser() {
                     账号与密码
                   </Link>
                 </DropdownMenuItem>
+                {/* 主题在任何页面都能切换（原来只存在于设置页顶栏） */}
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>
+                    <Palette />
+                    主题
+                    <span className='ms-auto text-xs text-muted-foreground'>
+                      {THEME_LABELS[theme === 'system' ? resolvedTheme : theme]}
+                    </span>
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    {(Object.keys(THEME_LABELS) as Theme[]).map((value) => (
+                      <DropdownMenuItem
+                        key={value}
+                        onClick={() => setTheme(value)}
+                      >
+                        {THEME_LABELS[value]}
+                        <Check
+                          className={cn(
+                            'ms-auto size-4',
+                            theme !== value && 'hidden'
+                          )}
+                        />
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <DropdownMenuItem

@@ -6,7 +6,7 @@ import { fonts } from '@/config/fonts'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useFont } from '@/context/font-provider'
-import { useTheme } from '@/context/theme-provider'
+import { useTheme, THEME_LABELS } from '@/context/theme-provider'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Form,
@@ -82,8 +82,17 @@ export function AppearanceForm() {
 
   function onSubmit(data: AppearanceFormValues) {
     if (data.font != font) setFont(data.font)
-    if (data.theme != currentTheme) setTheme(data.theme)
-    toast.success('外观设置已保存')
+    toast.success('字体设置已保存')
+  }
+
+  /** 主题卡片点选后立即生效，不需要再点保存 */
+  function handleThemeChange(value: string) {
+    const next = value as 'light' | 'warm' | 'dark'
+    form.setValue('theme', next)
+    if (next != currentTheme) {
+      setTheme(next)
+      toast.success(`已切换到${THEME_LABELS[next]}`)
+    }
   }
 
   return (
@@ -125,12 +134,10 @@ export function AppearanceForm() {
           render={({ field }) => (
             <FormItem>
               <FormLabel>主题</FormLabel>
-              <FormDescription>
-                选择浅色、暖色或深色主题，保存后立即生效。
-              </FormDescription>
+              <FormDescription>点选后立即生效，无需保存。</FormDescription>
               <FormMessage />
               <RadioGroup
-                onValueChange={field.onChange}
+                onValueChange={handleThemeChange}
                 defaultValue={field.value}
                 className='grid w-full max-w-lg grid-cols-3 gap-4 pt-2'
               >
@@ -202,7 +209,7 @@ export function AppearanceForm() {
           )}
         />
 
-        <Button type='submit'>保存外观设置</Button>
+        <Button type='submit'>保存字体设置</Button>
       </form>
     </Form>
   )
