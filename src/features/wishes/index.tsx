@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { Pencil, Search, SearchX, Sparkles } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
@@ -26,6 +26,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
+import { ListPager } from '@/components/list-pager'
 import { LoadError } from '@/components/load-error'
 import { useCategories } from '@/features/market/api'
 import { useWishes } from './api'
@@ -44,6 +45,16 @@ export function Wishes() {
   const [formOpen, setFormOpen] = useState(false)
   const debouncedKeyword = useDebouncedValue(keyword, 400)
 
+  // 关键词变了也要回第 1 页。必须跳过首次挂载，
+  // 否则直接打开 /wishes?page=3 会被立刻重置回第 1 页。
+  const initialKeyword = useRef(debouncedKeyword)
+  useEffect(() => {
+    if (initialKeyword.current === debouncedKeyword) return
+    initialKeyword.current = debouncedKeyword
+    if (search.page && search.page !== 1) goToPage(1)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedKeyword])
+
   // 从市场"没找到？去许愿"跳转而来（?wish=搜索词）：直接打开许愿表单并带入搜索词
   const pendingTitle = search.wish
   const dialogOpen = formOpen || !!pendingTitle
@@ -58,8 +69,26 @@ export function Wishes() {
   const { data, isLoading, isFetching, isError, refetch } = useWishes({
     keyword: debouncedKeyword,
     categoryId,
+    page: search.page ?? 1,
   })
   const wishes = data?.items ?? []
+  const page = data?.page ?? 1
+  const totalPages = data?.totalPages ?? 0
+
+  /** 换页时滚回顶部，否则从第 2 页起会停在列表底部 */
+  function goToPage(next: number) {
+    navigate({
+      to: '/wishes',
+      search: (prev) => ({ ...prev, page: next === 1 ? undefined : next }),
+    })
+    window.scrollTo({ top: 0 })
+  }
+
+  /** 换分类或改关键词后结果集变了，必须回到第 1 页，否则会停在空页 */
+  function changeCategory(next: string | undefined) {
+    setCategoryId(next)
+    if (search.page && search.page !== 1) goToPage(1)
+  }
 
   function openForm(wish: ExpandWish | null) {
     setEditing(wish)
@@ -114,7 +143,7 @@ export function Wishes() {
             variant={!categoryId ? 'default' : 'outline'}
             size='sm'
             className='h-7 rounded-full px-3 text-xs'
-            onClick={() => setCategoryId(undefined)}
+            onClick={() => changeCategory(undefined)}
           >
             全部分类
           </Button>
@@ -125,7 +154,7 @@ export function Wishes() {
               size='sm'
               className='h-7 rounded-full px-3 text-xs'
               onClick={() =>
-                setCategoryId(categoryId === c.id ? undefined : c.id)
+                changeCategory(categoryId === c.id ? undefined : c.id)
               }
             >
               {c.name}
@@ -180,9 +209,15 @@ export function Wishes() {
 
         {wishes.length > 0 && (
           <p className='mt-4 text-center text-xs text-muted-foreground'>
-            共 {wishes.length} 条许愿 · 卖家能提供的话，点「我有，去发布」
+            共 {data?.totalItems ?? 0} 条许愿 ·
+            卖家能提供的话，点「我有，去发布」
           </p>
         )}
+        <ListPager
+          page={page}
+          totalPages={totalPages}
+          onPageChange={goToPage}
+        />
       </Main>
     </>
   )

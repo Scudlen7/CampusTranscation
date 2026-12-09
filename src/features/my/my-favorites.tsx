@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { Heart, Store } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -11,6 +12,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
+import { ListPager } from '@/components/list-pager'
 import { LoadError } from '@/components/load-error'
 import {
   useMyFavorites,
@@ -19,20 +21,37 @@ import {
 } from '@/features/market/api'
 import { ItemCard } from '@/features/market/components/item-card'
 
+const PAGE_SIZE = 12
+
 export function MyFavorites() {
   const navigate = useNavigate()
   const { data, isLoading, isError, refetch } = useMyFavorites()
   const { data: favoriteIds } = useMyFavoriteIds()
   const toggleFavorite = useToggleFavorite()
 
+  const [page, setPage] = useState(1)
+
   // 数据库已有唯一索引，这里再做一次按商品去重，兼容历史遗留数据
-  const items = (data?.items ?? [])
-    .map((fav) => fav.expand?.item)
-    .filter((item): item is NonNullable<typeof item> => !!item)
-    .filter(
-      (item, index, list) =>
-        list.findIndex((other) => other.id === item.id) === index
-    )
+  const allItems = useMemo(
+    () =>
+      (data?.items ?? [])
+        .map((fav) => fav.expand?.item)
+        .filter((item): item is NonNullable<typeof item> => !!item)
+        .filter(
+          (item, index, list) =>
+            list.findIndex((other) => other.id === item.id) === index
+        ),
+    [data]
+  )
+
+  const totalPages = Math.max(1, Math.ceil(allItems.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+  const items = allItems.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
+
+  function goToPage(next: number) {
+    setPage(next)
+    window.scrollTo({ top: 0 })
+  }
 
   return (
     <>
@@ -44,7 +63,7 @@ export function MyFavorites() {
         <div className='mb-4'>
           <h1 className='text-lg font-semibold'>我的收藏</h1>
           <p className='text-sm text-muted-foreground'>
-            共 {items.length} 件 · 卖家重新上架或降价了你都能看到
+            共 {allItems.length} 件 · 卖家重新上架或降价了你都能看到
           </p>
         </div>
 
@@ -56,7 +75,7 @@ export function MyFavorites() {
           </div>
         ) : isError && !data ? (
           <LoadError title='收藏加载失败' onRetry={() => refetch()} />
-        ) : items.length === 0 ? (
+        ) : allItems.length === 0 ? (
           <Card className='border-dashed'>
             <CardHeader className='items-center text-center'>
               <Heart className='mx-auto mb-2 size-10 text-muted-foreground' />
@@ -85,6 +104,12 @@ export function MyFavorites() {
             ))}
           </div>
         )}
+
+        <ListPager
+          page={safePage}
+          totalPages={totalPages}
+          onPageChange={goToPage}
+        />
       </Main>
     </>
   )

@@ -16,6 +16,8 @@ import {
 export const wishesSearchSchema = z.object({
   /** 从市场"没找到？去许愿"带入的搜索词，用于预填许愿标题 */
   wish: z.string().optional(),
+  /** 许愿墙页码，1 起 */
+  page: z.number().int().positive().optional().catch(undefined),
 })
 
 // ---------------------------------------------------------------------------
@@ -25,7 +27,10 @@ export const wishesSearchSchema = z.object({
 interface WishFilters {
   keyword?: string
   categoryId?: string
+  page?: number
 }
+
+export const WISH_PAGE_SIZE = 12
 
 export function useWishes(filters: WishFilters) {
   return useQuery({
@@ -42,11 +47,13 @@ export function useWishes(filters: WishFilters) {
       if (filters.categoryId) {
         parts.push(pb.filter('category = {:cat}', { cat: filters.categoryId }))
       }
-      return pb.collection('wishes').getList<ExpandWish>(1, 100, {
-        filter: parts.join(' && '),
-        sort: '-created',
-        expand: 'category',
-      })
+      return pb
+        .collection('wishes')
+        .getList<ExpandWish>(filters.page ?? 1, WISH_PAGE_SIZE, {
+          filter: parts.join(' && '),
+          sort: '-created',
+          expand: 'category',
+        })
     },
   })
 }
