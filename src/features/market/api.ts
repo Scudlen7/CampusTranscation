@@ -334,11 +334,19 @@ export function useUpdateItemStatus() {
       id: string
       status: ItemsRecord['status']
     }) => pb.collection('items').update(id, { status }),
-    onSuccess: () => {
-      toast.success('状态已更新')
+    onSuccess: (_data, variables) => {
+      toast.success(
+        variables.status === 'sold'
+          ? '已标记为已售，待处理的购买意向已自动结束'
+          : '状态已更新'
+      )
       qc.invalidateQueries({ queryKey: ['my-items'] })
       qc.invalidateQueries({ queryKey: ['market-items'] })
       qc.invalidateQueries({ queryKey: ['item'] })
+      // 标记已售会连带把待处理意向改成已取消，交易列表与通知都要刷新
+      qc.invalidateQueries({ queryKey: ['my-orders'] })
+      qc.invalidateQueries({ queryKey: ['notifications'] })
+      qc.invalidateQueries({ queryKey: ['unread-notifications'] })
     },
     onError: (error) =>
       toast.error(

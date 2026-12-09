@@ -230,6 +230,38 @@ onRecordUpdateRequest((e) => {
     } finally {
       e.app = app
     }
+
+    // 卖家把商品标记为已售出（例如线下已经卖掉）后，
+    // 还在「待处理」的意向单不会有人再处理，这里一并婉拒并通知买家，
+    // 否则买家会一直看到「待处理」，也不清楚商品已经没了。
+    const nextStatus = e.record.getString('status')
+    if (nextStatus === 'sold' && status !== 'sold') {
+      try {
+        const pending = tx.findRecordsByFilter(
+          'orders',
+          "item = {:item} && status = 'pending'",
+          '',
+          0,
+          0,
+          { item: item.id }
+        )
+        const notify = require(`${__hooks}/lib/market-notification.js`)
+        const title = item.getString('title')
+        for (const order of pending) {
+          order.set('status', 'cancelled')
+          tx.save(order)
+          notify(tx, {
+            user: order.getString('buyer'),
+            type: 'order_update',
+            item: item.id,
+            order: order.id,
+            message: `「${title}」已被卖家标记为已售出，你的购买意向已自动结束`,
+          })
+        }
+      } catch (err) {
+        console.error('auto cancel pending orders failed: ' + err)
+      }
+    }
   })
 }, 'items')
 
