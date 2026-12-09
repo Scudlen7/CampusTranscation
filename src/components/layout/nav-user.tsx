@@ -122,7 +122,7 @@ export function NavUser() {
                 <DropdownMenuItem asChild>
                   <Link to='/settings/account'>
                     <Settings />
-                    账号设置
+                    账号与密码
                   </Link>
                 </DropdownMenuItem>
               </DropdownMenuGroup>

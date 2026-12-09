@@ -1,41 +1,26 @@
-import { Outlet } from '@tanstack/react-router'
-import { Monitor, Bell, Palette, KeyRound, UserCog } from 'lucide-react'
+import { Outlet, useLocation } from '@tanstack/react-router'
 import { Separator } from '@/components/ui/separator'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { ThemeSwitch } from '@/components/theme-switch'
-import { SidebarNav } from './components/sidebar-nav'
+import { SettingsTabs } from './components/settings-tabs'
+import { settingsNavItems } from './settings-nav'
 
-const sidebarNavItems = [
-  {
-    title: '个人资料',
-    href: '/settings',
-    icon: <UserCog size={18} />,
-  },
-  {
-    title: '账号与密码',
-    href: '/settings/account',
-    icon: <KeyRound size={18} />,
-  },
-  {
-    title: '外观',
-    href: '/settings/appearance',
-    icon: <Palette size={18} />,
-  },
-  {
-    title: '通知',
-    href: '/settings/notifications',
-    icon: <Bell size={18} />,
-  },
-  {
-    title: '显示',
-    href: '/settings/display',
-    icon: <Monitor size={18} />,
-  },
-]
+/** 把当前路径对应到设置分类，用于标题下的引导说明 */
+function currentSection(pathname: string) {
+  return (
+    settingsNavItems
+      .filter((item) => item.href !== '/settings')
+      .find((item) => pathname.startsWith(item.href)) ??
+    settingsNavItems.find((item) => item.href === '/settings')!
+  )
+}
 
 export function Settings() {
+  const { pathname } = useLocation()
+  const section = currentSection(pathname)
+
   return (
     <>
       {/* ===== Top Heading ===== */}
@@ -48,15 +33,18 @@ export function Settings() {
         <div className='space-y-0.5'>
           <h1 className='text-2xl font-bold tracking-tight md:text-3xl'>
             设置
+            <span className='ms-2 text-lg font-normal text-muted-foreground'>
+              / {section.title}
+            </span>
           </h1>
-          <p className='text-muted-foreground'>管理你的账号资料与界面偏好</p>
+          <p className='text-muted-foreground'>{section.desc}</p>
         </div>
         <Separator className='my-4 lg:my-6' />
-        <div className='flex flex-1 flex-col space-y-2 overflow-hidden md:space-y-2 lg:flex-row lg:space-y-0 lg:space-x-12'>
-          <aside className='top-0 lg:sticky lg:w-1/5'>
-            <SidebarNav items={sidebarNavItems} />
-          </aside>
-          <div className='flex w-full overflow-y-hidden p-1'>
+        <div className='flex flex-1 flex-col overflow-hidden'>
+          <div className='pb-4'>
+            <SettingsTabs />
+          </div>
+          <div className='flex w-full overflow-y-auto p-1'>
             <Outlet />
           </div>
         </div>

@@ -10,9 +10,9 @@ import {
   ShieldCheck,
   Sparkles,
   Store,
-  UserCog,
   Users,
 } from 'lucide-react'
+import { settingsNavItems } from '@/features/settings/settings-nav'
 import { type SidebarData } from '../types'
 
 export const adminSections = [
@@ -92,18 +92,12 @@ export const sidebarData: SidebarData = {
         {
           title: '设置',
           icon: Settings,
-          items: [
-            {
-              title: '个人资料',
-              url: '/settings',
-              icon: UserCog,
-            },
-            {
-              title: '账号设置',
-              url: '/settings/account',
-              icon: Settings,
-            },
-          ],
+          // 与设置页内的分段导航共用同一份定义，保证名称与顺序一致
+          items: settingsNavItems.map(({ title, href, icon }) => ({
+            title,
+            url: href,
+            icon,
+          })),
         },
       ],
     },
