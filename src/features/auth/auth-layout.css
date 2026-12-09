@@ -1,0 +1,43 @@
+.auth-form {
+  --primary: var(--color-blue-700);
+  --primary-foreground: white;
+}
+
+.auth-form :is(input, button[role='combobox'], button[type='submit']) {
+  height: 2.75rem;
+  border-radius: var(--radius);
+}
+
+.dark .auth-form input {
+  background-color: color-mix(in oklab, var(--input) 30%, transparent);
+}
+
+.auth-showcase::before,
+.auth-showcase::after {
+  position: absolute;
+  content: '';
+}
+
+.auth-showcase::before {
+  z-index: -2;
+  inset: -5%;
+  background: url('./auth-showcase.webp') center / cover;
+}
+
+.auth-showcase::after {
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(0deg, #020617 0%, #020617a6 27%, transparent 62%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .auth-showcase::before {
+    animation: auth-showcase-drift 18s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes auth-showcase-drift {
+  to {
+    transform: translate3d(2%, -2%, 0) scale(1.06);
+  }
+}
