@@ -26,18 +26,52 @@ const FONT_LABELS: Record<(typeof fonts)[number], string> = {
 }
 
 const appearanceFormSchema = z.object({
-  theme: z.enum(['light', 'dark']),
+  theme: z.enum(['light', 'warm', 'dark']),
   font: z.enum(fonts),
 })
 
 type AppearanceFormValues = z.infer<typeof appearanceFormSchema>
 
+/** 外观页只切换三种具体主题；cookie 里是 system 时按当前实际生效的主题回显 */
+const THEME_PREVIEWS = [
+  {
+    value: 'light',
+    label: '浅色',
+    shell: 'bg-[#ecedef]',
+    panel: 'bg-white',
+    line: 'bg-[#ecedef]',
+    dot: 'bg-[#ecedef]',
+  },
+  {
+    value: 'warm',
+    label: '暖色',
+    shell: 'bg-[#f3e9d9]',
+    panel: 'bg-[#fdf9f3]',
+    line: 'bg-[#e6d5bd]',
+    dot: 'bg-[#c7683f]',
+  },
+  {
+    value: 'dark',
+    label: '深色',
+    shell: 'bg-slate-950',
+    panel: 'bg-slate-800',
+    line: 'bg-slate-400',
+    dot: 'bg-slate-400',
+  },
+] as const
+
 export function AppearanceForm() {
   const { font, setFont } = useFont()
-  const { theme, setTheme } = useTheme()
+  const { theme, resolvedTheme, setTheme } = useTheme()
+
+  // cookie 为 system 时，按当前实际生效的浅色/深色回显
+  const currentTheme = (theme === 'system' ? resolvedTheme : theme) as
+    | 'light'
+    | 'warm'
+    | 'dark'
 
   const defaultValues: Partial<AppearanceFormValues> = {
-    theme: theme as 'light' | 'dark',
+    theme: currentTheme,
     font,
   }
 
@@ -48,7 +82,7 @@ export function AppearanceForm() {
 
   function onSubmit(data: AppearanceFormValues) {
     if (data.font != font) setFont(data.font)
-    if (data.theme != theme) setTheme(data.theme)
+    if (data.theme != currentTheme) setTheme(data.theme)
     toast.success('外观设置已保存')
   }
 
@@ -91,65 +125,78 @@ export function AppearanceForm() {
           render={({ field }) => (
             <FormItem>
               <FormLabel>主题</FormLabel>
-              <FormDescription>选择浅色或深色主题。</FormDescription>
+              <FormDescription>
+                选择浅色、暖色或深色主题，保存后立即生效。
+              </FormDescription>
               <FormMessage />
               <RadioGroup
                 onValueChange={field.onChange}
                 defaultValue={field.value}
-                className='grid max-w-md grid-cols-2 gap-8 pt-2'
+                className='grid w-full max-w-lg grid-cols-3 gap-4 pt-2'
               >
-                <FormItem>
-                  <FormLabel className='[&:has([data-state=checked])>div]:border-primary'>
-                    <FormControl>
-                      <RadioGroupItem value='light' className='sr-only' />
-                    </FormControl>
-                    <div className='items-center rounded-md border-2 border-muted p-1 hover:border-accent'>
-                      <div className='space-y-2 rounded-sm bg-[#ecedef] p-2'>
-                        <div className='space-y-2 rounded-md bg-white p-2 shadow-xs'>
-                          <div className='h-2 w-20 rounded-lg bg-[#ecedef]' />
-                          <div className='h-2 w-25 rounded-lg bg-[#ecedef]' />
-                        </div>
-                        <div className='flex items-center space-x-2 rounded-md bg-white p-2 shadow-xs'>
-                          <div className='h-4 w-4 rounded-full bg-[#ecedef]' />
-                          <div className='h-2 w-25 rounded-lg bg-[#ecedef]' />
-                        </div>
-                        <div className='flex items-center space-x-2 rounded-md bg-white p-2 shadow-xs'>
-                          <div className='h-4 w-4 rounded-full bg-[#ecedef]' />
-                          <div className='h-2 w-25 rounded-lg bg-[#ecedef]' />
+                {THEME_PREVIEWS.map((preview) => (
+                  <FormItem key={preview.value}>
+                    {/* FormLabel 默认是横排 flex，这里要改成纵向：预览图在上、名称在下 */}
+                    <FormLabel className='flex w-full flex-col items-stretch gap-0 [&:has([data-state=checked])>div]:border-primary'>
+                      <FormControl>
+                        <RadioGroupItem
+                          value={preview.value}
+                          className='sr-only'
+                        />
+                      </FormControl>
+                      <div className='items-center rounded-md border-2 border-muted p-1 hover:border-accent'>
+                        <div
+                          className={cn(
+                            'space-y-2 rounded-sm p-2',
+                            preview.shell
+                          )}
+                        >
+                          <div
+                            className={cn(
+                              'space-y-2 rounded-md p-2 shadow-xs',
+                              preview.panel
+                            )}
+                          >
+                            <div
+                              className={cn(
+                                'h-2 w-20 rounded-lg',
+                                preview.line
+                              )}
+                            />
+                            <div
+                              className={cn(
+                                'h-2 w-25 rounded-lg',
+                                preview.line
+                              )}
+                            />
+                          </div>
+                          <div
+                            className={cn(
+                              'flex items-center space-x-2 rounded-md p-2 shadow-xs',
+                              preview.panel
+                            )}
+                          >
+                            <div
+                              className={cn(
+                                'h-4 w-4 rounded-full',
+                                preview.dot
+                              )}
+                            />
+                            <div
+                              className={cn(
+                                'h-2 w-25 rounded-lg',
+                                preview.line
+                              )}
+                            />
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <span className='block w-full p-2 text-center font-normal'>
-                      浅色
-                    </span>
-                  </FormLabel>
-                </FormItem>
-                <FormItem>
-                  <FormLabel className='[&:has([data-state=checked])>div]:border-primary'>
-                    <FormControl>
-                      <RadioGroupItem value='dark' className='sr-only' />
-                    </FormControl>
-                    <div className='items-center rounded-md border-2 border-muted bg-popover p-1 hover:bg-accent hover:text-accent-foreground'>
-                      <div className='space-y-2 rounded-sm bg-slate-950 p-2'>
-                        <div className='space-y-2 rounded-md bg-slate-800 p-2 shadow-xs'>
-                          <div className='h-2 w-20 rounded-lg bg-slate-400' />
-                          <div className='h-2 w-25 rounded-lg bg-slate-400' />
-                        </div>
-                        <div className='flex items-center space-x-2 rounded-md bg-slate-800 p-2 shadow-xs'>
-                          <div className='h-4 w-4 rounded-full bg-slate-400' />
-                          <div className='h-2 w-25 rounded-lg bg-slate-400' />
-                        </div>
-                        <div className='flex items-center space-x-2 rounded-md bg-slate-800 p-2 shadow-xs'>
-                          <div className='h-4 w-4 rounded-full bg-slate-400' />
-                          <div className='h-2 w-25 rounded-lg bg-slate-400' />
-                        </div>
-                      </div>
-                    </div>
-                    <span className='block w-full p-2 text-center font-normal'>
-                      深色
-                    </span>
-                  </FormLabel>
-                </FormItem>
+                      <span className='mt-2 block text-center text-sm font-normal whitespace-nowrap'>
+                        {preview.label}
+                      </span>
+                    </FormLabel>
+                  </FormItem>
+                ))}
               </RadioGroup>
             </FormItem>
           )}

@@ -60,6 +60,37 @@
   --chart-5: oklch(0.645 0.246 16.439);
 }
 
+/* ---------------------------------------------------------------------------
+ * 暖色（warm）：米白底 + 陶土棕主色，像纸张与木色，长时间阅读不刺眼
+ * html 上挂着 class="light warm"，因此这里的优先级要高于 .light
+ * ------------------------------------------------------------------------- */
+html.light.warm,
+.light.warm {
+  --background: oklch(0.985 0.011 85);
+  --foreground: oklch(0.255 0.026 55);
+  --card: oklch(0.995 0.006 85);
+  --card-foreground: oklch(0.255 0.026 55);
+  --popover: oklch(0.995 0.006 85);
+  --popover-foreground: oklch(0.255 0.026 55);
+  --primary: oklch(0.54 0.115 45);
+  --primary-foreground: oklch(0.99 0.008 85);
+  --secondary: oklch(0.955 0.019 82);
+  --secondary-foreground: oklch(0.34 0.04 50);
+  --muted: oklch(0.955 0.019 82);
+  --muted-foreground: oklch(0.52 0.038 58);
+  --accent: oklch(0.945 0.028 80);
+  --accent-foreground: oklch(0.34 0.05 50);
+  --destructive: oklch(0.577 0.215 27.325);
+  --border: oklch(0.9 0.024 78);
+  --input: oklch(0.9 0.024 78);
+  --ring: oklch(0.68 0.09 50);
+  --chart-1: oklch(0.62 0.14 45);
+  --chart-2: oklch(0.63 0.09 140);
+  --chart-3: oklch(0.7 0.12 75);
+  --chart-4: oklch(0.55 0.08 25);
+  --chart-5: oklch(0.66 0.1 95);
+}
+
 @theme inline {
   --font-inter: 'Inter', 'sans-serif';
   --font-manrope: 'Manrope', 'sans-serif';

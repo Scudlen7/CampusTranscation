@@ -71,6 +71,7 @@ describe('SearchProvider and CommandMenu', () => {
       .toBeInTheDocument()
     await expect.element(getByText('主题')).toBeInTheDocument()
     await expect.element(getByText('浅色')).toBeInTheDocument()
+    await expect.element(getByText('暖色')).toBeInTheDocument()
     await expect.element(getByText('深色')).toBeInTheDocument()
     await expect.element(getByText('跟随系统')).toBeInTheDocument()
     await expect.element(getByText('市场')).toBeInTheDocument()

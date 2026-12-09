@@ -1,12 +1,32 @@
 import { createContext, useContext, useEffect, useState, useMemo } from 'react'
 import { getCookie, setCookie, removeCookie } from '@/lib/cookies'
 
-type Theme = 'dark' | 'light' | 'system'
+/**
+ * 主题：
+ * - light  浅色（中性）
+ * - dark   深色
+ * - warm   暖色（米白底 + 陶土棕主色，见 styles/theme.css）
+ * - system 跟随系统（只在浅色/深色之间跟随）
+ */
+export type Theme = 'dark' | 'light' | 'warm' | 'system'
 type ResolvedTheme = Exclude<Theme, 'system'>
 
+/** 主题切换菜单里的选项与显示名（顺序即菜单顺序） */
+export const THEME_LABELS: Record<Theme, string> = {
+  light: '浅色',
+  warm: '暖色',
+  dark: '深色',
+  system: '跟随系统',
+}
+
+const THEME_OPTIONS = Object.keys(THEME_LABELS) as Theme[]
 const DEFAULT_THEME = 'system'
 const THEME_COOKIE_NAME = 'vite-ui-theme'
 const THEME_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 // 1 year
+
+function isTheme(value: unknown): value is Theme {
+  return THEME_OPTIONS.includes(value as Theme)
+}
 
 type ThemeProviderProps = {
   children: React.ReactNode
@@ -38,9 +58,10 @@ export function ThemeProvider({
   storageKey = THEME_COOKIE_NAME,
   ...props
 }: ThemeProviderProps) {
-  const [theme, _setTheme] = useState<Theme>(
-    () => (getCookie(storageKey) as Theme) || defaultTheme
-  )
+  const [theme, _setTheme] = useState<Theme>(() => {
+    const saved = getCookie(storageKey)
+    return isTheme(saved) ? saved : defaultTheme
+  })
 
   // Optimized: Memoize the resolved theme calculation to prevent unnecessary re-computations
   const resolvedTheme = useMemo((): ResolvedTheme => {
@@ -57,8 +78,16 @@ export function ThemeProvider({
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
 
     const applyTheme = (currentResolvedTheme: ResolvedTheme) => {
-      root.classList.remove('light', 'dark') // Remove existing theme classes
+      root.classList.remove('light', 'dark', 'warm') // Remove existing theme classes
       root.classList.add(currentResolvedTheme) // Add the new theme class
+      // 暖色是浅色的变体：必须同时挂 light + warm，
+      // 才能命中 styles/theme.css 里的 `html.light.warm` 暖色变量
+      if (theme === 'warm') {
+        root.classList.add('light', 'warm')
+        root.style.colorScheme = 'light'
+      } else {
+        root.style.colorScheme = currentResolvedTheme
+      }
     }
 
     const handleChange = () => {
