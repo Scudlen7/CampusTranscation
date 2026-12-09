@@ -26,6 +26,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
+import { LoadError } from '@/components/load-error'
 import { useCategories } from '@/features/market/api'
 import { useWishes } from './api'
 import { WishFormDialog } from './wish-form-dialog'
@@ -54,7 +55,7 @@ export function Wishes() {
     }
   }
 
-  const { data, isLoading, isFetching } = useWishes({
+  const { data, isLoading, isFetching, isError, refetch } = useWishes({
     keyword: debouncedKeyword,
     categoryId,
   })
@@ -138,6 +139,8 @@ export function Wishes() {
               <Skeleton key={i} className='h-56 rounded-xl' />
             ))}
           </div>
+        ) : isError && !data ? (
+          <LoadError title='许愿加载失败' onRetry={() => refetch()} />
         ) : wishes.length === 0 ? (
           <Card className='border-dashed'>
             <CardHeader className='items-center text-center'>

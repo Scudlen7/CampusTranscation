@@ -5,6 +5,17 @@ const PB_URL = import.meta.env.VITE_POCKETBASE_URL || 'http://127.0.0.1:8090'
 export const pb = new PocketBase(PB_URL)
 pb.autoCancellation(false)
 pb.autoClearAuthStore(false)
+
+/**
+ * 会话失效时的补偿回调（401 兜底用）。
+ * auth-store 里没有 pb 之外的外部依赖，注册放在 pb 模块可避开循环引用，
+ * 同时保证 401 处理是**同步**完成的（authStore.token 立刻被清掉）。
+ */
+let onSessionRejected: (() => void) | undefined
+export function registerSessionRejectedHandler(handler: () => void) {
+  onSessionRejected = handler
+}
+
 pb.afterSend = (response, data, options?: SendOptions) => {
   // 旧请求返回 401 时，用户可能已经重新登录。
   if (
@@ -13,6 +24,8 @@ pb.afterSend = (response, data, options?: SendOptions) => {
     new Headers(options?.headers).get('Authorization') === pb.authStore.token
   ) {
     pb.authStore.clear()
+    // 顺带清掉 zustand 里的 user，避免侧边栏残留已失效的账号
+    onSessionRejected?.()
   }
   return data
 }

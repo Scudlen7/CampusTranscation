@@ -11,6 +11,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
+import { LoadError } from '@/components/load-error'
 import {
   useMyFavorites,
   useMyFavoriteIds,
@@ -20,7 +21,7 @@ import { ItemCard } from '@/features/market/components/item-card'
 
 export function MyFavorites() {
   const navigate = useNavigate()
-  const { data, isLoading } = useMyFavorites()
+  const { data, isLoading, isError, refetch } = useMyFavorites()
   const { data: favoriteIds } = useMyFavoriteIds()
   const toggleFavorite = useToggleFavorite()
 
@@ -53,6 +54,8 @@ export function MyFavorites() {
               <Skeleton key={i} className='h-72 rounded-xl' />
             ))}
           </div>
+        ) : isError && !data ? (
+          <LoadError title='收藏加载失败' onRetry={() => refetch()} />
         ) : items.length === 0 ? (
           <Card className='border-dashed'>
             <CardHeader className='items-center text-center'>

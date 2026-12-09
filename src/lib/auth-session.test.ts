@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { useAuthStore } from '@/stores/auth-store'
 import { hasActiveSession, watchSessionExpiration } from './auth-session'
 import { pb } from './pb'
 
@@ -51,6 +52,31 @@ it('clears an expired session when a suspended tab becomes visible', () => {
   vi.setSystemTime(now + 120_000)
   document.dispatchEvent(new Event('visibilitychange'))
   expect(pb.authStore.record).toBeNull()
+})
+
+it('clears the current user in the auth store when the session expires', () => {
+  useAuthStore.getState().auth.setUser({
+    id: 'test-user',
+    email: 'demo@campus.test',
+    name: '演示账号',
+    nickname: '',
+    campus: '普陀校区',
+    avatar: '',
+    isAdmin: false,
+    marketRestricted: false,
+    muteWishMatch: false,
+    muteOrderUpdate: false,
+  })
+  saveSession(now + 60_000)
+  stopWatching = watchSessionExpiration()
+  expect(useAuthStore.getState().auth.user?.id).toBe('test-user')
+
+  vi.setSystemTime(now + 120_000)
+  document.dispatchEvent(new Event('visibilitychange'))
+
+  expect(pb.authStore.record).toBeNull()
+  // 侧边栏等位置靠 store 渲染，必须一起清空，否则会残留已失效的账号
+  expect(useAuthStore.getState().auth.user).toBeNull()
 })
 
 it('only clears the session that sent an unauthorized request', async () => {

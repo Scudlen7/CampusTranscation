@@ -43,6 +43,7 @@ import {
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
+import { LoadError } from '@/components/load-error'
 import {
   useDeleteWish,
   useMyWishes,
@@ -61,7 +62,7 @@ const STATUS_VARIANT: Record<
 
 export function MyWishes() {
   const navigate = useNavigate()
-  const { data: wishes, isLoading } = useMyWishes()
+  const { data: wishes, isLoading, isError, refetch } = useMyWishes()
   const updateStatus = useUpdateWishStatus()
   const deleteWish = useDeleteWish()
   const [editing, setEditing] = useState<ExpandWish | null>(null)
@@ -107,6 +108,8 @@ export function MyWishes() {
               <Skeleton key={i} className='h-16 rounded-lg' />
             ))}
           </div>
+        ) : isError && !wishes ? (
+          <LoadError title='许愿加载失败' onRetry={() => refetch()} />
         ) : !wishes || wishes.length === 0 ? (
           <Card className='border-dashed'>
             <CardHeader className='items-center text-center'>

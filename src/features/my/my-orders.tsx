@@ -32,6 +32,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
+import { LoadError } from '@/components/load-error'
 import { useMyOrders, useUpdateOrderStatus } from '@/features/market/api'
 
 const STATUS_VARIANT: Record<
@@ -54,7 +55,7 @@ export function MyOrders({
   onTabChange: (tab: OrderTab) => void
 }) {
   const { auth } = useAuthStore()
-  const { data, isLoading } = useMyOrders()
+  const { data, isLoading, isError, refetch } = useMyOrders()
   const updateStatus = useUpdateOrderStatus()
   const [cancelTarget, setCancelTarget] = useState<ExpandOrderRelations | null>(
     null
@@ -104,6 +105,8 @@ export function MyOrders({
               <Skeleton key={i} className='h-32 rounded-xl' />
             ))}
           </div>
+        ) : isError && !data ? (
+          <LoadError title='交易记录加载失败' onRetry={() => refetch()} />
         ) : orders.length === 0 ? (
           <Card className='border-dashed'>
             <CardHeader className='items-center text-center'>

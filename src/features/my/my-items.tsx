@@ -44,6 +44,7 @@ import {
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
+import { LoadError } from '@/components/load-error'
 import {
   useDeleteItem,
   useMyItems,
@@ -62,7 +63,7 @@ const STATUS_VARIANT: Record<
 
 export function MyItems() {
   const navigate = useNavigate()
-  const { data: items, isLoading } = useMyItems()
+  const { data: items, isLoading, isError, refetch } = useMyItems()
   const updateStatus = useUpdateItemStatus()
   const deleteItem = useDeleteItem()
   const [deleteTarget, setDeleteTarget] = useState<ExpandItemSeller | null>(
@@ -101,6 +102,8 @@ export function MyItems() {
               <Skeleton key={i} className='h-20 rounded-lg' />
             ))}
           </div>
+        ) : isError && !items ? (
+          <LoadError title='商品加载失败' onRetry={() => refetch()} />
         ) : !items || items.length === 0 ? (
           <Card className='border-dashed'>
             <CardHeader className='items-center text-center'>

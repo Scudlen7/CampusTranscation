@@ -1,4 +1,5 @@
 import { getTokenPayload } from 'pocketbase'
+import { clearAuthSession } from '@/stores/auth-store'
 import { pb } from './pb'
 
 function sessionExpiresAt() {
@@ -22,7 +23,8 @@ export function watchSessionExpiration() {
   }
 
   function check() {
-    if (pb.authStore.token && !hasActiveSession()) pb.authStore.clear()
+    // 过期时连 zustand 里的 user 一起清掉，否则侧边栏/菜单还挂着已失效的账号
+    if (pb.authStore.token && !hasActiveSession()) clearAuthSession()
     else scheduleCheck()
   }
 
