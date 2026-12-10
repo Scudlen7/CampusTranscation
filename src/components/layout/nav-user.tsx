@@ -142,17 +142,18 @@ export function NavUser() {
                       {THEME_LABELS[theme === 'system' ? resolvedTheme : theme]}
                     </span>
                   </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
+                  <DropdownMenuSubContent className='min-w-40'>
                     {(Object.keys(THEME_LABELS) as Theme[]).map((value) => (
                       <DropdownMenuItem
                         key={value}
+                        className='py-2'
                         onClick={() => setTheme(value)}
                       >
                         {THEME_LABELS[value]}
                         <Check
                           className={cn(
                             'ms-auto size-4',
-                            theme !== value && 'hidden'
+                            theme === value ? '' : 'invisible'
                           )}
                         />
                       </DropdownMenuItem>
