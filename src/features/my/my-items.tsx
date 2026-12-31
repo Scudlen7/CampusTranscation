@@ -1,279 +1,243 @@
 import { useState } from 'react'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import {
-  ArrowUpDown,
   CheckCircle2,
   Eye,
   MoreHorizontal,
   Package,
   Pencil,
+  Plus,
   Trash2,
 } from 'lucide-react'
+import { useAuthStore } from '@/stores/auth-store'
 import {
-  formatPrice,
-  pbFileUrl,
-  timeAgo,
+  ITEM_STATUSES,
   ITEM_STATUS_LABELS,
+  timeAgo,
   type ExpandItemSeller,
 } from '@/lib/pb'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { ConfirmDialog } from '@/components/confirm-dialog'
-import { Header } from '@/components/layout/header'
+import { EmptyState } from '@/components/empty-state'
 import { Main } from '@/components/layout/main'
+import { ListPager } from '@/components/list-pager'
 import { LoadError } from '@/components/load-error'
 import {
   useDeleteItem,
   useMyItems,
   useUpdateItemStatus,
 } from '@/features/market/api'
-
-const STATUS_VARIANT: Record<
-  string,
-  'default' | 'secondary' | 'destructive' | 'outline'
-> = {
-  on_sale: 'default',
-  reserved: 'secondary',
-  sold: 'outline',
-  off_shelf: 'destructive',
-}
+import { ItemSummary } from './item-summary'
+import { StatusFilter } from './status-filter'
 
 export function MyItems() {
-  const navigate = useNavigate()
-  const { data: items, isLoading, isError, refetch } = useMyItems()
-  const updateStatus = useUpdateItemStatus()
-  const deleteItem = useDeleteItem()
-  const [deleteTarget, setDeleteTarget] = useState<ExpandItemSeller | null>(
-    null
-  )
-
-  const onSale = items?.filter((i) => i.status === 'on_sale').length ?? 0
+  const restricted = useAuthStore((s) => s.auth.user?.marketRestricted)
+  const navigate = useNavigate({ from: '/my/items' })
+  const { page = 1, status } = useSearch({ from: '/_authenticated/my/items' })
+  const { data, isLoading, isError, refetch } = useMyItems(page, status)
+  const update = useUpdateItemStatus()
+  const remove = useDeleteItem()
+  const [target, setTarget] = useState<{
+    item: ExpandItemSeller
+    action: 'delete' | 'sold'
+  }>()
+  const deleting = target?.action === 'delete'
+  const busy = update.isPending || remove.isPending
+  const showAll = () => navigate({ search: {}, replace: true })
 
   return (
-    <>
-      <Header fixed>
-        <div className='flex w-full items-center'>
-          <span className='text-sm font-medium'>我的发布</span>
-          <span className='ms-auto text-sm text-muted-foreground'>
-            {onSale} 件在售 · 共 {items?.length ?? 0} 件
-          </span>
-        </div>
-      </Header>
-
-      <Main>
-        <div className='mb-4 flex items-center justify-between'>
-          <div>
-            <h1 className='text-lg font-semibold'>我的发布</h1>
-            <p className='text-sm text-muted-foreground'>
-              管理你发布的商品，随时上架下架
-            </p>
-          </div>
-          <Button onClick={() => navigate({ to: '/items/new' })}>
-            <Package /> 发布新商品
+    <Main pageTitle='我的发布' className='max-w-5xl'>
+      <div className='mb-6 flex items-center justify-between gap-3'>
+        <h1 className='text-2xl font-bold tracking-tight sm:text-3xl'>
+          我的发布
+        </h1>
+        {!restricted && (
+          <Button asChild>
+            <Link to='/items/new'>
+              <Plus />
+              发布闲置
+            </Link>
           </Button>
-        </div>
-
-        {isLoading ? (
-          <div className='grid gap-2'>
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className='h-20 rounded-lg' />
-            ))}
-          </div>
-        ) : isError && !items ? (
-          <LoadError title='商品加载失败' onRetry={() => refetch()} />
-        ) : !items || items.length === 0 ? (
-          <Card className='border-dashed'>
-            <CardHeader className='items-center text-center'>
-              <Package className='mx-auto mb-2 size-10 text-muted-foreground' />
-              <CardTitle className='text-base'>还没有发布过商品</CardTitle>
-              <CardDescription>
-                宿舍里的闲置物品，拍两张照片就能挂上来
-              </CardDescription>
-            </CardHeader>
-            <CardContent className='flex justify-center'>
-              <Button onClick={() => navigate({ to: '/items/new' })}>
-                <Package /> 去发布
+        )}
+      </div>
+      <StatusFilter
+        options={ITEM_STATUSES}
+        labels={ITEM_STATUS_LABELS}
+        status={status}
+        onChange={(next) =>
+          navigate({
+            search: { status: next },
+            replace: true,
+            resetScroll: false,
+          })
+        }
+      />
+      {isLoading ? (
+        <Skeleton className='h-72 rounded-2xl' />
+      ) : isError && !data ? (
+        <LoadError title='我的发布加载失败' onRetry={() => refetch()} />
+      ) : !data?.items.length ? (
+        <EmptyState
+          icon={Package}
+          title={status || page > 1 ? '暂无符合条件的商品' : '还没有发布过闲置'}
+        >
+          {status || page > 1 ? (
+            <Button variant='outline' onClick={showAll}>
+              查看全部发布
+            </Button>
+          ) : (
+            !restricted && (
+              <Button asChild>
+                <Link to='/items/new'>发布第一件闲置</Link>
               </Button>
-            </CardContent>
-          </Card>
-        ) : (
-          <Card className='py-0'>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>商品</TableHead>
-                  <TableHead className='w-24'>价格</TableHead>
-                  <TableHead className='w-24'>状态</TableHead>
-                  <TableHead className='w-24'>浏览</TableHead>
-                  <TableHead className='w-28'>发布时间</TableHead>
-                  <TableHead className='w-10'></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell>
-                      <Link
-                        to='/items/$id'
-                        params={{ id: item.id }}
-                        className='flex items-center gap-3'
-                      >
-                        {item.images?.[0] ? (
-                          <img
-                            src={pbFileUrl(item, item.images[0], {
-                              thumb: '100x100',
-                            })}
-                            alt={item.title}
-                            className='size-12 rounded-md object-cover'
-                          />
-                        ) : (
-                          <div className='flex size-12 items-center justify-center rounded-md bg-muted'>
-                            <Package className='size-5 text-muted-foreground' />
-                          </div>
-                        )}
-                        <span className='line-clamp-2 max-w-72 text-sm font-medium'>
-                          {item.title}
-                        </span>
+            )
+          )}
+        </EmptyState>
+      ) : (
+        <>
+          <div className='divide-y rounded-2xl border bg-card'>
+            {data.items.map((item) => {
+              const onSale = item.status === 'on_sale'
+              const reserved = item.status === 'reserved'
+              return (
+                <article
+                  key={item.id}
+                  className='flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-5'
+                >
+                  <ItemSummary item={item} price={item.price}>
+                    <span className='flex items-center gap-1.5 text-xs text-muted-foreground'>
+                      <Eye className='size-3.5' />
+                      {item.views || 0} · {timeAgo(item.created)}发布
+                    </span>
+                  </ItemSummary>
+                  <div className='flex flex-wrap items-center gap-2'>
+                    <Badge
+                      variant={onSale ? 'secondary' : 'outline'}
+                      className='me-auto sm:me-4'
+                    >
+                      {ITEM_STATUS_LABELS[item.status]}
+                    </Badge>
+                    {item.moderationHidden && (
+                      <span className='text-xs text-destructive'>
+                        管理员已隐藏
+                      </span>
+                    )}
+                    {reserved ? (
+                      <Button asChild size='sm'>
+                        <Link
+                          to='/my/orders'
+                          search={{ tab: 'sold', status: 'accepted' }}
+                        >
+                          查看交易
+                        </Link>
+                      </Button>
+                    ) : (
+                      !item.moderationHidden && (
+                        <Button
+                          variant='outline'
+                          size='sm'
+                          disabled={busy}
+                          onClick={() =>
+                            update.mutate({
+                              id: item.id,
+                              status: onSale ? 'off_shelf' : 'on_sale',
+                            })
+                          }
+                        >
+                          {onSale ? '下架' : '重新上架'}
+                        </Button>
+                      )
+                    )}
+                    <Button asChild size='sm' variant='outline'>
+                      <Link to='/items/$id/edit' params={{ id: item.id }}>
+                        <Pencil />
+                        编辑
                       </Link>
-                    </TableCell>
-                    <TableCell className='font-semibold text-primary'>
-                      {formatPrice(item.price)}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={STATUS_VARIANT[item.status]}>
-                        {ITEM_STATUS_LABELS[item.status]}
-                      </Badge>
-                      {item.moderationHidden && (
-                        <Badge variant='outline' className='ms-1'>
-                          管理员已隐藏
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className='text-sm text-muted-foreground'>
-                      {item.views ?? 0}
-                    </TableCell>
-                    <TableCell className='text-sm text-muted-foreground'>
-                      {timeAgo(item.created)}
-                    </TableCell>
-                    <TableCell>
+                    </Button>
+                    {!reserved && (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button
                             variant='ghost'
                             size='icon'
-                            className='size-8'
+                            disabled={busy}
+                            aria-label={item.title + '的更多操作'}
                           >
                             <MoreHorizontal />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align='end'>
-                          <DropdownMenuItem asChild>
-                            <Link to='/items/$id' params={{ id: item.id }}>
-                              <Eye /> 查看
-                            </Link>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem asChild>
-                            <Link to='/items/$id/edit' params={{ id: item.id }}>
-                              <Pencil /> 编辑
-                            </Link>
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          {(item.status === 'off_shelf' ||
-                            item.status === 'sold') && (
+                          {item.status !== 'sold' && (
                             <DropdownMenuItem
-                              onClick={() =>
-                                updateStatus.mutate({
-                                  id: item.id,
-                                  status: 'on_sale',
-                                })
+                              onSelect={() =>
+                                setTarget({ item, action: 'sold' })
                               }
                             >
-                              <ArrowUpDown />{' '}
-                              {item.status === 'sold' ? '恢复在售' : '重新上架'}
+                              <CheckCircle2 />
+                              标记已售
                             </DropdownMenuItem>
                           )}
-                          {item.status === 'on_sale' && (
-                            <DropdownMenuItem
-                              onClick={() =>
-                                updateStatus.mutate({
-                                  id: item.id,
-                                  status: 'off_shelf',
-                                })
-                              }
-                            >
-                              <ArrowUpDown /> 下架
-                            </DropdownMenuItem>
-                          )}
-                          {item.status !== 'sold' &&
-                            item.status !== 'reserved' && (
-                              <DropdownMenuItem
-                                onClick={() =>
-                                  updateStatus.mutate({
-                                    id: item.id,
-                                    status: 'sold',
-                                  })
-                                }
-                              >
-                                <CheckCircle2 /> 标记已售
-                              </DropdownMenuItem>
-                            )}
-                          <DropdownMenuSeparator />
                           <DropdownMenuItem
                             variant='destructive'
-                            disabled={item.status === 'reserved'}
-                            onClick={() => setDeleteTarget(item)}
+                            onSelect={() =>
+                              setTarget({ item, action: 'delete' })
+                            }
                           >
-                            <Trash2 />{' '}
-                            {item.status === 'reserved'
-                              ? '已预订不可删除'
-                              : '删除'}
+                            <Trash2 />
+                            删除
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Card>
-        )}
-      </Main>
-
-      <ConfirmDialog
-        open={!!deleteTarget}
-        onOpenChange={(open) => !open && setDeleteTarget(null)}
-        title='删除商品'
-        desc={`确定要删除「${deleteTarget?.title}」吗？该操作不可恢复，相关的收藏和交易意向也会被删除。`}
-        confirmText='删除'
-        destructive
-        handleConfirm={() => {
-          if (deleteTarget) deleteItem.mutate(deleteTarget.id)
-          setDeleteTarget(null)
-        }}
-      />
-    </>
+                    )}
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+          <ListPager
+            page={page}
+            totalPages={data.totalPages}
+            onPageChange={(next) =>
+              navigate({ search: { page: next, status } })
+            }
+          />
+        </>
+      )}
+      {target && (
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !busy) setTarget(undefined)
+          }}
+          title={deleting ? '删除商品？' : '标记为已售？'}
+          desc={
+            <>
+              <p className='mb-2 font-medium wrap-anywhere text-foreground'>
+                {target.item.title}
+              </p>
+              {deleting
+                ? '相关收藏、留言和交易记录也会被删除，操作无法撤销。只想暂停售卖可以先下架。'
+                : '商品将从集市移除，待处理的购买意向会自动结束并通知买家。'}
+            </>
+          }
+          confirmText={deleting ? '删除商品' : '标记已售'}
+          destructive={deleting}
+          isLoading={busy}
+          handleConfirm={() => {
+            const done = { onSuccess: () => setTarget(undefined) }
+            if (deleting) remove.mutate(target.item.id, done)
+            else update.mutate({ id: target.item.id, status: 'sold' }, done)
+          }}
+        />
+      )}
+    </Main>
   )
 }

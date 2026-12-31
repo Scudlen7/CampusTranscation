@@ -1,5 +1,7 @@
 import {
   Gift,
+  Flag,
+  MessagesSquare,
   ClipboardList,
   Handshake,
   Heart,
@@ -16,9 +18,11 @@ import { settingsNavItems } from '@/features/settings/settings-nav'
 import { type SidebarData } from '../types'
 
 export const adminSections = [
+  { id: 'reports', title: '举报处理', icon: Flag },
   { id: 'users', title: '账户管理', icon: Users },
   { id: 'items', title: '商品管理', icon: Package },
   { id: 'wishes', title: '许愿管理', icon: Sparkles },
+  { id: 'item_comments', title: '公开留言', icon: MessagesSquare },
   { id: 'orders', title: '交易意向', icon: Handshake },
   { id: 'history', title: '处置记录', icon: ClipboardList },
 ] as const
@@ -45,12 +49,12 @@ export const sidebarData: SidebarData = {
       title: '逛集市',
       items: [
         {
-          title: '市场',
+          title: '逛集市',
           url: '/',
           icon: Store,
         },
         {
-          title: '发布商品',
+          title: '发布闲置',
           url: '/items/new',
           icon: PackagePlus,
         },
@@ -84,6 +88,7 @@ export const sidebarData: SidebarData = {
           url: '/my/wishes',
           icon: Gift,
         },
+        { title: '我的举报', url: '/my/reports', icon: Flag },
       ],
     },
     {

@@ -5,6 +5,13 @@ import { ClientResponseError } from 'pocketbase'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
 import {
+  categoryParam,
+  listingFilter,
+  pageParam,
+  priceParam,
+  titleParam,
+} from '@/lib/listing'
+import {
   pb,
   WISH_STATUS_LABELS,
   type ExpandNotification,
@@ -14,10 +21,12 @@ import {
 } from '@/lib/pb'
 
 export const wishesSearchSchema = z.object({
-  /** 从市场"没找到？去许愿"带入的搜索词，用于预填许愿标题 */
-  wish: z.string().optional(),
-  /** 许愿墙页码，1 起 */
-  page: z.number().int().positive().optional().catch(undefined),
+  wish: titleParam,
+  create: z.boolean().optional().catch(undefined),
+  q: titleParam,
+  cat: categoryParam,
+  budget: priceParam,
+  page: pageParam,
 })
 
 // ---------------------------------------------------------------------------
@@ -35,23 +44,18 @@ export const WISH_PAGE_SIZE = 12
 export function useWishes(filters: WishFilters) {
   return useQuery({
     queryKey: ['wishes', filters],
-    queryFn: async () => {
-      const parts = ["status = 'open'", 'moderationHidden = false']
-      if (filters.keyword) {
-        parts.push(
-          pb.filter('(title ~ {:k} || description ~ {:k})', {
-            k: filters.keyword,
-          })
-        )
-      }
-      if (filters.categoryId) {
-        parts.push(pb.filter('category = {:cat}', { cat: filters.categoryId }))
-      }
+    queryFn: ({ signal }) => {
+      const parts = [
+        "status = 'open'",
+        'moderationHidden = false',
+        ...listingFilter(filters.keyword, filters.categoryId),
+      ]
       return pb
         .collection('wishes')
         .getList<ExpandWish>(filters.page ?? 1, WISH_PAGE_SIZE, {
           filter: parts.join(' && '),
-          sort: '-created',
+          sort: '-created,-id',
+          signal,
           expand: 'category',
         })
     },
@@ -62,15 +66,18 @@ export function useWishes(filters: WishFilters) {
 // 我的许愿
 // ---------------------------------------------------------------------------
 
-export function useMyWishes() {
+export function useMyWishes(page: number, status?: WishStatus) {
+  const user = pb.authStore.record?.id
   return useQuery({
-    queryKey: ['my-wishes'],
-    queryFn: async () =>
-      pb.collection('wishes').getFullList<ExpandWish>({
-        filter: pb.filter('user = {:user}', {
-          user: pb.authStore.record?.id ?? '',
-        }),
-        sort: '-created',
+    queryKey: ['my-wishes', user, page, status],
+    queryFn: ({ signal }) =>
+      pb.collection('wishes').getList<ExpandWish>(page, WISH_PAGE_SIZE, {
+        filter: pb.filter(
+          'user = {:user}' + (status ? ' && status = {:status}' : ''),
+          { user, status }
+        ),
+        sort: '-created,-id',
+        signal,
         expand: 'category',
       }),
   })
@@ -157,16 +164,19 @@ export function useDeleteWish() {
 // 通知（许愿匹配 / 交易进展 / 商品留言提醒）
 // ---------------------------------------------------------------------------
 
-export function useNotifications(open: boolean) {
+export function useNotifications(open: boolean, page: number, unread: boolean) {
   const userId = useAuthStore((state) => state.auth.user?.id)
   return useQuery({
-    queryKey: ['notifications', userId],
+    queryKey: ['notifications', userId, page, unread],
     enabled: open && !!userId,
     refetchInterval: 30_000,
-    queryFn: async () =>
-      pb.collection('notifications').getList<ExpandNotification>(1, 30, {
-        filter: pb.filter('user = {:user}', { user: userId }),
-        sort: '-created',
+    queryFn: ({ signal }) =>
+      pb.collection('notifications').getList<ExpandNotification>(page, 30, {
+        signal,
+        filter:
+          pb.filter('user = {:user}', { user: userId }) +
+          (unread ? ' && read = false' : ''),
+        sort: '-created,-id',
         expand: 'wish,item,order',
       }),
   })

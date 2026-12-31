@@ -28,6 +28,7 @@ import { Route as AuthenticatedSettingsDisplayRouteImport } from './routes/_auth
 import { Route as AuthenticatedSettingsAppearanceRouteImport } from './routes/_authenticated/settings/appearance'
 import { Route as AuthenticatedSettingsAccountRouteImport } from './routes/_authenticated/settings/account'
 import { Route as AuthenticatedMyWishesRouteImport } from './routes/_authenticated/my/wishes'
+import { Route as AuthenticatedMyReportsRouteImport } from './routes/_authenticated/my/reports'
 import { Route as AuthenticatedMyOrdersRouteImport } from './routes/_authenticated/my/orders'
 import { Route as AuthenticatedMyItemsRouteImport } from './routes/_authenticated/my/items'
 import { Route as AuthenticatedMyFavoritesRouteImport } from './routes/_authenticated/my/favorites'
@@ -139,6 +140,11 @@ const AuthenticatedMyWishesRoute = AuthenticatedMyWishesRouteImport.update({
   path: '/my/wishes',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedMyReportsRoute = AuthenticatedMyReportsRouteImport.update({
+  id: '/my/reports',
+  path: '/my/reports',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedMyOrdersRoute = AuthenticatedMyOrdersRouteImport.update({
   id: '/my/orders',
   path: '/my/orders',
@@ -208,6 +214,7 @@ export interface FileRoutesByFullPath {
   '/my/favorites': typeof AuthenticatedMyFavoritesRoute
   '/my/items': typeof AuthenticatedMyItemsRoute
   '/my/orders': typeof AuthenticatedMyOrdersRoute
+  '/my/reports': typeof AuthenticatedMyReportsRoute
   '/my/wishes': typeof AuthenticatedMyWishesRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
@@ -234,6 +241,7 @@ export interface FileRoutesByTo {
   '/my/favorites': typeof AuthenticatedMyFavoritesRoute
   '/my/items': typeof AuthenticatedMyItemsRoute
   '/my/orders': typeof AuthenticatedMyOrdersRoute
+  '/my/reports': typeof AuthenticatedMyReportsRoute
   '/my/wishes': typeof AuthenticatedMyWishesRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
@@ -265,6 +273,7 @@ export interface FileRoutesById {
   '/_authenticated/my/favorites': typeof AuthenticatedMyFavoritesRoute
   '/_authenticated/my/items': typeof AuthenticatedMyItemsRoute
   '/_authenticated/my/orders': typeof AuthenticatedMyOrdersRoute
+  '/_authenticated/my/reports': typeof AuthenticatedMyReportsRoute
   '/_authenticated/my/wishes': typeof AuthenticatedMyWishesRoute
   '/_authenticated/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/_authenticated/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
@@ -296,6 +305,7 @@ export interface FileRouteTypes {
     | '/my/favorites'
     | '/my/items'
     | '/my/orders'
+    | '/my/reports'
     | '/my/wishes'
     | '/settings/account'
     | '/settings/appearance'
@@ -322,6 +332,7 @@ export interface FileRouteTypes {
     | '/my/favorites'
     | '/my/items'
     | '/my/orders'
+    | '/my/reports'
     | '/my/wishes'
     | '/settings/account'
     | '/settings/appearance'
@@ -352,6 +363,7 @@ export interface FileRouteTypes {
     | '/_authenticated/my/favorites'
     | '/_authenticated/my/items'
     | '/_authenticated/my/orders'
+    | '/_authenticated/my/reports'
     | '/_authenticated/my/wishes'
     | '/_authenticated/settings/account'
     | '/_authenticated/settings/appearance'
@@ -510,6 +522,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMyWishesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/my/reports': {
+      id: '/_authenticated/my/reports'
+      path: '/my/reports'
+      fullPath: '/my/reports'
+      preLoaderRoute: typeof AuthenticatedMyReportsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/my/orders': {
       id: '/_authenticated/my/orders'
       path: '/my/orders'
@@ -638,6 +657,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedMyFavoritesRoute: typeof AuthenticatedMyFavoritesRoute
   AuthenticatedMyItemsRoute: typeof AuthenticatedMyItemsRoute
   AuthenticatedMyOrdersRoute: typeof AuthenticatedMyOrdersRoute
+  AuthenticatedMyReportsRoute: typeof AuthenticatedMyReportsRoute
   AuthenticatedMyWishesRoute: typeof AuthenticatedMyWishesRoute
   AuthenticatedWishesIndexRoute: typeof AuthenticatedWishesIndexRoute
 }
@@ -652,6 +672,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedMyFavoritesRoute: AuthenticatedMyFavoritesRoute,
   AuthenticatedMyItemsRoute: AuthenticatedMyItemsRoute,
   AuthenticatedMyOrdersRoute: AuthenticatedMyOrdersRoute,
+  AuthenticatedMyReportsRoute: AuthenticatedMyReportsRoute,
   AuthenticatedMyWishesRoute: AuthenticatedMyWishesRoute,
   AuthenticatedWishesIndexRoute: AuthenticatedWishesIndexRoute,
 }

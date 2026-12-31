@@ -1,0 +1,44 @@
+@reference '../../styles/index.css';
+
+@layer components {
+  .campus-banner {
+    @apply relative isolate flex min-h-39 items-center overflow-hidden rounded-2xl px-4 py-6 sm:min-h-48 sm:px-8 lg:min-h-54 lg:px-12;
+    background: #d5f6eb;
+    color: #123e32;
+  }
+
+  .campus-scene {
+    @apply absolute inset-y-0 end-0 -z-10 h-full w-auto max-w-none;
+    mask-image: linear-gradient(to right, transparent, #000 26%);
+  }
+
+  .warm .campus-banner {
+    background-color: #f6ead4;
+    color: #48311b;
+  }
+  .dark .campus-banner {
+    background-color: #163c32;
+    color: #e5fff2;
+  }
+  .dark .campus-scene {
+    filter: brightness(0.7);
+    mask-image: linear-gradient(to right, transparent 12%, #000 50%);
+  }
+
+  @media (width < 64rem) {
+    .campus-scene {
+      mask-image: linear-gradient(to right, transparent 15%, #000 56%);
+    }
+  }
+
+  @media (width < 40rem) {
+    .campus-scene,
+    .dark .campus-scene {
+      height: 75%;
+      mask-image:
+        linear-gradient(to right, transparent 53%, #000 85%),
+        linear-gradient(to top, transparent, #000 25%);
+      mask-composite: intersect;
+    }
+  }
+}

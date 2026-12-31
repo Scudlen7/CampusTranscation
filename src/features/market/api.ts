@@ -8,29 +8,40 @@ import {
 import { ClientResponseError } from 'pocketbase'
 import { toast } from 'sonner'
 import {
+  categoryParam,
+  listingFilter,
+  pageParam,
+  priceParam,
+  titleParam,
+} from '@/lib/listing'
+import {
   CAMPUSES,
+  ITEM_CONDITIONS,
+  ORDER_STATUS_LABELS,
   pb,
-  type Campus,
   type CategoryRecord,
   type ExpandFavoriteItem,
   type ExpandItemComment,
   type ExpandItemSeller,
   type ExpandOrderRelations,
   type FavoritesRecord,
-  type ItemCondition,
   type ItemsRecord,
+  type ItemStatus,
   type OrderStatus,
 } from '@/lib/pb'
 
 export const marketSearchSchema = z.object({
-  q: z.string().optional(),
-  cat: z.string().optional(),
+  q: titleParam,
+  cat: categoryParam,
   campus: z.enum(CAMPUSES).optional().catch(undefined),
-  cond: z.string().optional(),
-  min: z.string().optional(),
-  max: z.string().optional(),
-  sort: z.string().optional(),
-  page: z.number().int().positive().optional().catch(undefined),
+  cond: z.enum(ITEM_CONDITIONS).optional().catch(undefined),
+  min: priceParam,
+  max: priceParam,
+  sort: z
+    .enum(['newest', 'price_asc', 'price_desc', 'popular'])
+    .optional()
+    .catch(undefined),
+  page: pageParam,
 })
 
 export type MarketSearch = z.infer<typeof marketSearchSchema>
@@ -54,65 +65,36 @@ export function useCategories() {
 // 市场列表
 // ---------------------------------------------------------------------------
 
-interface MarketFilters {
-  keyword?: string
-  categoryId?: string
-  campus?: Campus
-  condition?: ItemCondition | 'all'
-  minPrice?: number
-  maxPrice?: number
-  sort?: 'newest' | 'price_asc' | 'price_desc' | 'popular'
-  page?: number
-}
-
-function buildMarketFilter(f: MarketFilters): string {
+function buildMarketFilter(f: MarketSearch): string {
   const parts = ["status = 'on_sale'", 'moderationHidden = false']
-  if (f.keyword) {
-    parts.push(
-      pb.filter('(title ~ {:keyword} || description ~ {:keyword})', {
-        keyword: f.keyword,
-      })
-    )
-  }
-  if (f.categoryId) {
-    parts.push(pb.filter('category = {:category}', { category: f.categoryId }))
-  }
-  if (f.campus) {
+  parts.push(...listingFilter(f.q, f.cat))
+  if (f.campus)
     parts.push(pb.filter('campus = {:campus}', { campus: f.campus }))
-  }
-  if (f.condition && f.condition !== 'all') {
-    parts.push(
-      pb.filter('condition = {:condition}', { condition: f.condition })
-    )
-  }
-  if (f.minPrice !== undefined && Number.isFinite(f.minPrice)) {
-    parts.push(pb.filter('price >= {:minPrice}', { minPrice: f.minPrice }))
-  }
-  if (f.maxPrice !== undefined && Number.isFinite(f.maxPrice)) {
-    parts.push(pb.filter('price <= {:maxPrice}', { maxPrice: f.maxPrice }))
-  }
+  if (f.cond) parts.push(pb.filter('condition = {:cond}', { cond: f.cond }))
+  if (f.min) parts.push(pb.filter('price >= {:min}', { min: Number(f.min) }))
+  if (f.max) parts.push(pb.filter('price <= {:max}', { max: Number(f.max) }))
   return parts.join(' && ')
 }
 
-const SORT_MAP: Record<string, string> = {
-  newest: '-created',
-  price_asc: 'price',
-  price_desc: '-price',
-  popular: '-views',
+const SORT_MAP = {
+  newest: '-created,-id',
+  price_asc: 'price,-created,-id',
+  price_desc: '-price,-created,-id',
+  popular: '-views,-created,-id',
 }
 
 const PAGE_SIZE = 12
 
-export function useMarketItems(filters: MarketFilters, pageSize = PAGE_SIZE) {
+export function useMarketItems(filters: MarketSearch, pageSize = PAGE_SIZE) {
   return useQuery({
     queryKey: ['market-items', filters, pageSize],
-    queryFn: async () =>
+    queryFn: ({ signal }) =>
       pb
         .collection('items')
         .getList<ExpandItemSeller>(filters.page ?? 1, pageSize, {
+          signal,
           filter: buildMarketFilter(filters),
           sort: SORT_MAP[filters.sort ?? 'newest'],
-          expand: 'category',
         }),
   })
 }
@@ -124,8 +106,10 @@ export function useMarketItems(filters: MarketFilters, pageSize = PAGE_SIZE) {
 export function useItem(id: string) {
   return useQuery({
     queryKey: ['item', id],
-    queryFn: async () =>
+    enabled: !!id,
+    queryFn: ({ signal }) =>
       pb.collection('items').getOne<ExpandItemSeller>(id, {
+        signal,
         expand: 'category',
       }),
     retry: 1,
@@ -153,10 +137,9 @@ export function useTrackView(id: string) {
 // 商品公开留言
 // ---------------------------------------------------------------------------
 
-export function useItemComments(itemId: string, enabled: boolean) {
+export function useItemComments(itemId: string) {
   return useInfiniteQuery({
     queryKey: ['item-comments', itemId],
-    enabled,
     initialPageParam: 1,
     queryFn: async ({ pageParam, signal }) =>
       pb.collection('item_comments').getList<ExpandItemComment>(pageParam, 50, {
@@ -225,7 +208,7 @@ export function useMyFavoriteIds() {
           }),
           fields: 'id,item',
         })
-      return new Set(recs.map((r) => r.item))
+      return new Map(recs.map((r) => [r.item, r.id]))
     },
   })
 }
@@ -235,54 +218,36 @@ export function useToggleFavorite() {
   return useMutation({
     mutationFn: async ({
       itemId,
-      favorited,
+      favoriteId,
     }: {
       itemId: string
-      favorited: boolean
+      favoriteId?: string
     }) => {
-      const userId = pb.authStore.record?.id as string
-      if (favorited) {
-        const existing = await pb
-          .collection('favorites')
-          .getFirstListItem<FavoritesRecord>(
-            pb.filter('user = {:user} && item = {:item}', {
-              user: userId,
-              item: itemId,
-            })
-          )
-        await pb.collection('favorites').delete(existing.id)
-        return { favorited: false }
-      }
-      await pb.collection('favorites').create({ user: userId, item: itemId })
-      return { favorited: true }
+      if (favoriteId) return pb.collection('favorites').delete(favoriteId)
+      await pb
+        .collection('favorites')
+        .create({ user: pb.authStore.record?.id, item: itemId })
     },
-    onSuccess: (res) => {
-      toast.success(res.favorited ? '已加入收藏' : '已取消收藏')
-      qc.invalidateQueries({ queryKey: ['my-favorite-ids'] })
-      qc.invalidateQueries({ queryKey: ['my-favorites'] })
-    },
-    onError: (error: unknown) => {
-      // 唯一索引：并发连点时第二次会创建失败，此时状态已同步，提示即可
-      if (error instanceof ClientResponseError && error.status === 400) {
-        toast.info('这件商品已在收藏夹里了')
-        qc.invalidateQueries({ queryKey: ['my-favorite-ids'] })
-        qc.invalidateQueries({ queryKey: ['my-favorites'] })
-        return
-      }
-      toast.error('操作失败，请重试')
+    onError: () => toast.error('收藏状态未同步，请刷新后重试'),
+    onSettled: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['my-favorite-ids'] }),
+        qc.invalidateQueries({ queryKey: ['my-favorites'] }),
+      ])
     },
   })
 }
 
-export function useMyFavorites() {
+export function useMyFavorites(page: number) {
   return useQuery({
-    queryKey: ['my-favorites'],
-    queryFn: async () =>
-      pb.collection('favorites').getList<ExpandFavoriteItem>(1, 60, {
+    queryKey: ['my-favorites', page],
+    queryFn: ({ signal }) =>
+      pb.collection('favorites').getList<ExpandFavoriteItem>(page, PAGE_SIZE, {
+        signal,
         filter: pb.filter('user = {:user}', {
           user: pb.authStore.record?.id ?? '',
         }),
-        sort: '-created',
+        sort: '-created,-id',
         expand: 'item,item.category',
       }),
   })
@@ -292,15 +257,18 @@ export function useMyFavorites() {
 // 我的发布
 // ---------------------------------------------------------------------------
 
-export function useMyItems() {
+export function useMyItems(page: number, status?: ItemStatus) {
+  const seller = pb.authStore.record?.id
   return useQuery({
-    queryKey: ['my-items'],
-    queryFn: async () =>
-      pb.collection('items').getFullList<ExpandItemSeller>({
-        filter: pb.filter('seller = {:seller}', {
-          seller: pb.authStore.record?.id ?? '',
-        }),
-        sort: '-created',
+    queryKey: ['my-items', seller, page, status],
+    queryFn: ({ signal }) =>
+      pb.collection('items').getList<ExpandItemSeller>(page, PAGE_SIZE, {
+        filter: pb.filter(
+          'seller = {:seller}' + (status ? ' && status = {:status}' : ''),
+          { seller, status }
+        ),
+        sort: '-created,-id',
+        signal,
         expand: 'category',
       }),
   })
@@ -310,10 +278,14 @@ export function useDeleteItem() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => pb.collection('items').delete(id),
-    onSuccess: () => {
+    onSuccess: (_result, id) => {
       toast.success('商品已删除')
+      qc.invalidateQueries({ queryKey: ['my-orders'] })
+      qc.removeQueries({ queryKey: ['item', id] })
+      qc.invalidateQueries({ queryKey: ['my-favorite-ids'] })
       qc.invalidateQueries({ queryKey: ['my-items'] })
       qc.invalidateQueries({ queryKey: ['market-items'] })
+      qc.invalidateQueries({ queryKey: ['my-favorites'] })
     },
     onError: (error) =>
       toast.error(
@@ -342,6 +314,7 @@ export function useUpdateItemStatus() {
       )
       qc.invalidateQueries({ queryKey: ['my-items'] })
       qc.invalidateQueries({ queryKey: ['market-items'] })
+      qc.invalidateQueries({ queryKey: ['my-favorites'] })
       qc.invalidateQueries({ queryKey: ['item'] })
       // 标记已售会连带把待处理意向改成已取消，交易列表与通知都要刷新
       qc.invalidateQueries({ queryKey: ['my-orders'] })
@@ -377,7 +350,7 @@ export function useOpenOrder(itemId: string, enabled: boolean) {
         ),
         fields: 'id',
       })
-      return result.totalItems > 0
+      return result.items[0]?.id ?? null
     },
   })
 }
@@ -422,16 +395,35 @@ export function useCreateOrder() {
   })
 }
 
-export function useMyOrders() {
+export type OrderTab = 'bought' | 'sold'
+
+export function useMyOrders(
+  tab: OrderTab,
+  page: number,
+  status?: OrderStatus,
+  order?: string
+) {
+  const uid = pb.authStore.record?.id
   return useQuery({
-    queryKey: ['my-orders'],
-    queryFn: async () => {
-      const uid = pb.authStore.record?.id ?? ''
-      return pb.collection('orders').getList<ExpandOrderRelations>(1, 60, {
-        filter: pb.filter('buyer = {:uid} || seller = {:uid}', { uid }),
-        sort: '-created',
-        expand: 'item',
-      })
+    queryKey: ['my-orders', uid, tab, page, status, order],
+    gcTime: 0,
+    refetchInterval: 30000,
+    queryFn: ({ signal }) => {
+      const fields = [
+        pb.filter(tab === 'bought' ? 'buyer = {:uid}' : 'seller = {:uid}', {
+          uid,
+        }),
+      ]
+      if (status) fields.push(pb.filter('status = {:status}', { status }))
+      if (order) fields.push(pb.filter('id = {:order}', { order }))
+      return pb
+        .collection('orders')
+        .getList<ExpandOrderRelations>(page, PAGE_SIZE, {
+          filter: fields.join(' && '),
+          signal,
+          sort: '-created,-id',
+          expand: 'item',
+        })
     },
   })
 }
@@ -447,16 +439,11 @@ export function useUpdateOrderStatus() {
       status: OrderStatus
     }) => pb.collection('orders').update(order.id, { status }),
     onSuccess: (_d, variables) => {
-      const labels: Record<OrderStatus, string> = {
-        pending: '待处理',
-        accepted: '已接受',
-        completed: '已完成',
-        cancelled: '已取消',
-      }
-      toast.success(`订单已${labels[variables.status]}`)
+      toast.success(`交易${ORDER_STATUS_LABELS[variables.status]}`)
       qc.invalidateQueries({ queryKey: ['my-orders'] })
       qc.invalidateQueries({ queryKey: ['my-items'] })
       qc.invalidateQueries({ queryKey: ['market-items'] })
+      qc.invalidateQueries({ queryKey: ['my-favorites'] })
       qc.invalidateQueries({ queryKey: ['open-order'] })
       qc.invalidateQueries({ queryKey: ['item'] })
     },

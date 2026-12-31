@@ -1,27 +1,22 @@
-import { useEffect, useState } from 'react'
-import { useNavigate, useSearch } from '@tanstack/react-router'
+import { useState } from 'react'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
+import { MapPin, SearchX, SlidersHorizontal, Sparkles, X } from 'lucide-react'
+import smallScene from '@/assets/campus-768.webp'
+import campusScene from '@/assets/campus.webp'
 import {
-  ChevronLeft,
-  ChevronRight,
-  Search,
-  SearchX,
-  Sparkles,
-} from 'lucide-react'
-import {
+  MARKET_SORT_LABELS,
   usePreferencesStore,
   type MarketSort,
 } from '@/stores/preferences-store'
+import { priceText } from '@/lib/listing'
 import { CAMPUSES, ITEM_CONDITIONS } from '@/lib/pb'
-import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
 import {
   Select,
   SelectContent,
@@ -30,349 +25,337 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Header } from '@/components/layout/header'
+import { EmptyState } from '@/components/empty-state'
 import { Main } from '@/components/layout/main'
-import {
-  type MarketSearch,
-  useCategories,
-  useMarketItems,
-  useMyFavoriteIds,
-  useToggleFavorite,
-} from './api'
+import { ListPager } from '@/components/list-pager'
+import { LoadError } from '@/components/load-error'
+import { type MarketSearch, useMarketItems, useMyFavoriteIds } from './api'
+import { Categories } from './components/categories'
 import { ItemCard } from './components/item-card'
+import { ListingSearch } from './components/listing-search'
+import './market.css'
 
 export function Market() {
-  const navigate = useNavigate()
+  const navigate = useNavigate({ from: '/' })
   const search = useSearch({ from: '/_authenticated/' })
-
-  // 本地输入态（搜索/价格），防抖后写入 URL
-  const [keyword, setKeyword] = useState(search.q ?? '')
-  const [minPrice, setMinPrice] = useState(search.min ?? '')
-  const [maxPrice, setMaxPrice] = useState(search.max ?? '')
-  const debouncedKeyword = useDebouncedValue(keyword, 400)
-  const debouncedMin = useDebouncedValue(minPrice, 600)
-  const debouncedMax = useDebouncedValue(maxPrice, 600)
-
-  const { data: categories } = useCategories()
-  const { data: favoriteIds } = useMyFavoriteIds()
-  const toggleFavorite = useToggleFavorite()
-  // 用户在「设置 → 浏览设置」里的偏好
-  const pageSize = usePreferencesStore((s) => s.pageSize)
-  const defaultSort = usePreferencesStore((s) => s.defaultSort)
-
-  const filters = {
-    keyword: search.q,
-    categoryId: search.cat,
-    campus: search.campus,
-    condition: (search.cond ?? 'all') as
-      | 'all'
-      | (typeof ITEM_CONDITIONS)[number],
-    minPrice: search.min ? Number(search.min) : undefined,
-    maxPrice: search.max ? Number(search.max) : undefined,
-    sort: (search.sort ?? defaultSort) as MarketSort,
-    page: search.page ?? 1,
-  }
-
-  const { data, isLoading, isError, refetch } = useMarketItems(
-    filters,
+  const {
+    data: favorites,
+    isError: favoriteError,
+    refetch: retryFavorites,
+  } = useMyFavoriteIds()
+  const { pageSize, defaultSort } = usePreferencesStore()
+  const sort = search.sort ?? defaultSort
+  const { data, isLoading, isError, refetch, isFetching } = useMarketItems(
+    { ...search, sort },
     pageSize
   )
-
-  // 防抖同步搜索与价格到 URL
-  useEffect(() => {
-    if ((search.q ?? '') === debouncedKeyword) return
+  const filtered = !!(
+    search.q ||
+    search.campus ||
+    search.cat ||
+    search.min ||
+    search.max ||
+    search.cond
+  )
+  function setFilters(patch: MarketSearch) {
     navigate({
-      to: '/',
-      search: (prev) => ({
-        ...prev,
-        q: debouncedKeyword || undefined,
-        page: undefined,
-      }),
+      search: (previous) => ({ ...previous, ...patch, page: undefined }),
       replace: true,
-    })
-  }, [debouncedKeyword, navigate, search.q])
-
-  useEffect(() => {
-    if ((search.min ?? '') === debouncedMin) return
-    navigate({
-      to: '/',
-      search: (prev) => ({
-        ...prev,
-        min: debouncedMin || undefined,
-        page: undefined,
-      }),
-      replace: true,
-    })
-  }, [debouncedMin, navigate, search.min])
-
-  useEffect(() => {
-    if ((search.max ?? '') === debouncedMax) return
-    navigate({
-      to: '/',
-      search: (prev) => ({
-        ...prev,
-        max: debouncedMax || undefined,
-        page: undefined,
-      }),
-      replace: true,
-    })
-  }, [debouncedMax, navigate, search.max])
-
-  function setSearch(patch: MarketSearch) {
-    navigate({
-      to: '/',
-      search: (prev) => ({ ...prev, ...patch, page: undefined }),
-      replace: true,
+      resetScroll: false,
     })
   }
-
-  const totalItems = data?.totalItems ?? 0
-  const totalPages = data?.totalPages ?? 0
-  const page = data?.page ?? 1
-  const items = data?.items ?? []
+  const clear = () =>
+    navigate({ search: {}, replace: true, resetScroll: false })
 
   return (
-    <>
-      <Header fixed>
-        <div className='flex w-full items-center gap-2'>
-          <div className='relative flex-1 md:max-w-72'>
-            <Search className='absolute inset-y-0 start-2 my-auto size-4 text-muted-foreground' />
-            <Input
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              placeholder='搜索商品关键词…'
-              className='ps-8'
-            />
-          </div>
-          <div className='ms-auto flex items-center gap-2 text-sm text-muted-foreground'>
-            <span className='hidden md:inline'>共 {totalItems} 件在售</span>
-          </div>
-        </div>
-      </Header>
-
-      <Main>
-        <div className='mb-4 flex flex-wrap items-center gap-2'>
-          <h1 className='text-lg font-semibold'>校园集市</h1>
-          <p className='text-sm text-muted-foreground'>
-            学长学姐的好物，等你来淘
-          </p>
-        </div>
-
-        {/* 分类 chips */}
-        <div className='mb-3 flex flex-wrap gap-1.5'>
-          <Button
-            variant={!search.cat ? 'default' : 'outline'}
-            size='sm'
-            className='h-7 rounded-full px-3 text-xs'
-            onClick={() => setSearch({ cat: undefined })}
+    <Main
+      pageTitle={search.q && '搜索“' + search.q + '”'}
+      className='pt-3 md:pt-6'
+    >
+      <section className='campus-banner' aria-label='搜索集市'>
+        <picture className='contents'>
+          <source media='(max-width: 639px)' srcSet={smallScene} />
+          <img
+            className='campus-scene'
+            width={1800}
+            height={600}
+            src={campusScene}
+            alt=''
+            fetchPriority='high'
+          />
+        </picture>
+        <div className='relative w-full sm:max-w-[65%] lg:max-w-[52%]'>
+          <h1 className='mb-5 text-xl font-bold tracking-tight min-[375px]:text-2xl sm:mb-6 sm:text-[2rem] lg:text-[2.125rem]'>
+            今天想淘点什么？
+          </h1>
+          <ListingSearch
+            placeholder='搜索闲置'
+            value={search.q}
+            onSearch={(q) => setFilters({ q })}
           >
-            全部分类
-          </Button>
-          {categories?.map((c) => (
-            <Button
-              key={c.id}
-              variant={search.cat === c.id ? 'default' : 'outline'}
-              size='sm'
-              className='h-7 rounded-full px-3 text-xs'
-              onClick={() =>
-                setSearch({ cat: search.cat === c.id ? undefined : c.id })
+            <Select
+              value={search.campus ?? 'all'}
+              onValueChange={(v) =>
+                setFilters({ campus: CAMPUSES.find((c) => c === v) })
               }
             >
-              {c.name}
-            </Button>
+              <SelectTrigger
+                aria-label='筛选校区'
+                className='gap-1 rounded-full border-0 bg-transparent px-2 text-[13px] text-foreground shadow-none sm:gap-1.5 sm:px-3 sm:text-sm dark:bg-transparent'
+              >
+                <MapPin className='hidden text-primary sm:block' />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value='all'>全部校区</SelectItem>
+                {CAMPUSES.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <span className='h-5 border-s' aria-hidden />
+          </ListingSearch>
+        </div>
+      </section>
+
+      <Categories value={search.cat} onChange={(cat) => setFilters({ cat })} />
+      <div className='my-4 flex flex-wrap items-center gap-2 sm:my-5'>
+        <h2 className='text-lg font-bold sm:text-xl'>
+          {filtered ? '筛选结果' : '在售好物'}
+        </h2>
+        <span className='text-sm text-muted-foreground' role='status'>
+          {data && `${data.totalItems} 件`}
+        </span>
+        <div className='ms-auto flex items-center gap-1 sm:gap-3'>
+          <Filters search={search} apply={setFilters} />
+          <Select
+            value={sort}
+            onValueChange={(v) => setFilters({ sort: v as MarketSort })}
+          >
+            <SelectTrigger
+              aria-label='排序方式'
+              className='gap-1 border-none bg-transparent px-1.5 shadow-none sm:px-3 dark:bg-transparent'
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent align='end'>
+              {Object.entries(MARKET_SORT_LABELS).map(([key, label]) => (
+                <SelectItem key={key} value={key}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      {filtered && (
+        <div className='mb-4 flex flex-wrap items-center gap-2 text-sm'>
+          {search.cond && (
+            <button
+              className='flex items-center gap-1 rounded-full bg-secondary px-3 py-1.5 text-secondary-foreground'
+              onClick={() => setFilters({ cond: undefined })}
+            >
+              {search.cond}
+              <X className='size-3.5' />
+            </button>
+          )}
+          {(search.min || search.max) && (
+            <button
+              className='flex items-center gap-1 rounded-full bg-secondary px-3 py-1.5 text-secondary-foreground'
+              onClick={() => setFilters({ min: undefined, max: undefined })}
+            >
+              ¥{search.min || 0} – {search.max ? '¥' + search.max : '不限'}{' '}
+              <X className='size-3.5' />
+            </button>
+          )}
+          <button
+            className='py-1 font-medium text-primary hover:underline'
+            onClick={clear}
+          >
+            清空筛选
+          </button>
+        </div>
+      )}
+      {favoriteError && (
+        <button
+          onClick={() => retryFavorites()}
+          className='mb-3 text-sm text-primary underline'
+        >
+          未能获取收藏状态，点击重试
+        </button>
+      )}
+      {isLoading ? (
+        <div className='item-grid' aria-label='正在获取商品'>
+          {Array.from({ length: 8 }, (_, i) => (
+            <Skeleton key={i} className='aspect-[4/5] rounded-xl' />
           ))}
         </div>
-
-        {/* 筛选行 */}
-        <div className='mb-6 flex flex-wrap items-center gap-2'>
-          <Select
-            value={search.campus ?? 'all'}
-            onValueChange={(v) =>
-              setSearch({ campus: CAMPUSES.find((campus) => campus === v) })
-            }
-          >
-            <SelectTrigger
-              size='sm'
-              aria-label='筛选校区'
-              className='w-32 text-xs'
+      ) : isError && !data ? (
+        <LoadError title='商品加载失败' onRetry={() => refetch()} />
+      ) : !data?.items.length ? (
+        <EmptyState
+          icon={SearchX}
+          title={filtered ? '暂时没有符合条件的商品' : '这一页还没有商品'}
+          description='把想找的东西写到许愿墙上，有匹配的新品时会通知你。'
+        >
+          {(filtered || search.page) && (
+            <Button variant='outline' onClick={clear}>
+              查看全部
+            </Button>
+          )}
+          <Button asChild>
+            <Link
+              to='/wishes'
+              search={{
+                wish: search.q || undefined,
+                create: true,
+                cat: search.cat,
+                budget: search.max,
+              }}
             >
-              <SelectValue placeholder='校区' />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value='all'>全部校区</SelectItem>
-              {CAMPUSES.map((c) => (
-                <SelectItem key={c} value={c}>
-                  {c}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={search.cond ?? 'all'}
-            onValueChange={(v) =>
-              setSearch({ cond: v === 'all' ? undefined : v })
-            }
-          >
-            <SelectTrigger
-              size='sm'
-              aria-label='筛选成色'
-              className='w-32 text-xs'
-            >
-              <SelectValue placeholder='成色' />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value='all'>全部成色</SelectItem>
-              {ITEM_CONDITIONS.map((c) => (
-                <SelectItem key={c} value={c}>
-                  {c}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <div className='flex items-center gap-1 text-xs text-muted-foreground'>
-            <Input
-              value={minPrice}
-              onChange={(e) => setMinPrice(e.target.value.replace(/\D/g, ''))}
-              placeholder='最低价'
-              inputMode='numeric'
-              className='h-8 w-20 text-xs'
+              <Sparkles /> 去许愿
+            </Link>
+          </Button>
+        </EmptyState>
+      ) : (
+        <div className='item-grid' aria-busy={isFetching}>
+          {data.items.map((item, i) => (
+            <ItemCard
+              item={item}
+              key={item.id}
+              favoriteId={favorites?.get(item.id)}
+              disabled={!favorites}
+              priority={i < 4}
             />
-            <span>—</span>
-            <Input
-              value={maxPrice}
-              onChange={(e) => setMaxPrice(e.target.value.replace(/\D/g, ''))}
-              placeholder='最高价'
-              inputMode='numeric'
-              className='h-8 w-20 text-xs'
-            />
-            <span>¥</span>
-          </div>
-          <Select
-            value={search.sort ?? defaultSort}
-            onValueChange={(v) => setSearch({ sort: v })}
-          >
-            <SelectTrigger
-              size='sm'
-              aria-label='排序方式'
-              className='ms-auto w-32 text-xs'
-            >
-              <SelectValue placeholder='排序' />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value='newest'>最新发布</SelectItem>
-              <SelectItem value='price_asc'>价格从低到高</SelectItem>
-              <SelectItem value='price_desc'>价格从高到低</SelectItem>
-              <SelectItem value='popular'>最多浏览</SelectItem>
-            </SelectContent>
-          </Select>
+          ))}
         </div>
+      )}
+      <ListPager
+        page={data?.page ?? 1}
+        totalPages={data?.totalPages ?? 0}
+        onPageChange={(page) => navigate({ search: { ...search, page } })}
+      />
+    </Main>
+  )
+}
 
-        {/* 商品网格 */}
-        {isLoading ? (
-          <div className='@container/content grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'>
-            {Array.from({ length: 8 }).map((_, i) => (
-              <Skeleton key={i} className='h-72 rounded-xl' />
-            ))}
-          </div>
-        ) : isError && !data ? (
-          <div className='grid justify-items-center gap-2 py-10'>
-            <p role='status' className='text-sm text-muted-foreground'>
-              商品加载失败
-            </p>
-            <Button variant='outline' size='sm' onClick={() => refetch()}>
-              重试
-            </Button>
-          </div>
-        ) : items.length === 0 ? (
-          <Card className='border-dashed'>
-            <CardHeader className='items-center text-center'>
-              <SearchX className='mx-auto mb-2 size-10 text-muted-foreground' />
-              <CardTitle className='text-base'>没有找到相关商品</CardTitle>
-              <CardDescription>
-                试试换个关键词，或者放宽筛选条件
-              </CardDescription>
-            </CardHeader>
-            <CardContent className='flex flex-wrap justify-center gap-2'>
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => {
-                  setKeyword('')
-                  setMinPrice('')
-                  setMaxPrice('')
-                  navigate({ to: '/', search: {}, replace: true })
-                }}
-              >
-                清空筛选
-              </Button>
-              <Button
-                size='sm'
-                onClick={() =>
-                  navigate({
-                    to: '/wishes',
-                    search: keyword ? { wish: keyword } : {},
-                  })
-                }
-              >
-                <Sparkles /> 没找到？去许愿
-              </Button>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className='@container/content grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'>
-            {items.map((item) => (
-              <ItemCard
-                key={item.id}
-                item={item}
-                favorited={favoriteIds?.has(item.id)}
-                onToggleFavorite={(id, fav) =>
-                  toggleFavorite.mutate({ itemId: id, favorited: fav })
-                }
+function Filters({
+  search,
+  apply,
+}: {
+  search: MarketSearch
+  apply: (patch: MarketSearch) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [error, setError] = useState('')
+  const active = search.cond || search.min || search.max
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(v) => {
+        setOpen(v)
+        setError('')
+      }}
+    >
+      <PopoverTrigger asChild>
+        <Button
+          variant={active ? 'secondary' : 'ghost'}
+          size='sm'
+          className='gap-1.5 px-2'
+        >
+          <SlidersHorizontal /> 筛选
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        aria-label='筛选商品'
+        align='end'
+        collisionPadding={12}
+        className='max-h-[var(--radix-popover-content-available-height)] w-88 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl p-4 sm:p-5'
+      >
+        <form
+          className='grid gap-3 sm:gap-5'
+          onSubmit={(e) => {
+            e.preventDefault()
+            const values = new FormData(e.currentTarget)
+            const min = String(values.get('min') ?? '').trim() || undefined
+            const max = String(values.get('max') ?? '').trim() || undefined
+            if ([min, max].some((v) => v && !priceText.safeParse(v).success))
+              return setError('请输入非负金额，最多 8 位整数和 2 位小数')
+            if (min && max && Number(min) > Number(max))
+              return setError('最低价不能高于最高价')
+            apply({
+              min,
+              max,
+              cond: ITEM_CONDITIONS.find((v) => v === values.get('condition')),
+            })
+            setOpen(false)
+          }}
+        >
+          <fieldset>
+            <legend className='mb-2.5 text-sm font-semibold'>商品成色</legend>
+            <div className='flex flex-wrap gap-2'>
+              {['', ...ITEM_CONDITIONS].map((v) => (
+                <label key={v} className='cursor-pointer'>
+                  <input
+                    type='radio'
+                    className='peer sr-only'
+                    name='condition'
+                    value={v}
+                    defaultChecked={v === (search.cond ?? '')}
+                  />
+                  <span className='inline-flex rounded-lg border px-3 py-2 text-sm peer-checked:border-primary peer-checked:bg-secondary peer-checked:font-semibold peer-checked:text-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring'>
+                    {v || '不限'}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend className='mb-2.5 text-sm font-semibold'>
+              价格范围（元）
+            </legend>
+            <div className='flex items-center gap-2'>
+              <Input
+                name='min'
+                aria-label='最低价'
+                inputMode='decimal'
+                placeholder='最低价'
+                defaultValue={search.min}
               />
-            ))}
-          </div>
-        )}
-
-        {/* 分页 */}
-        {totalPages > 1 && (
-          <div className='mt-6 flex items-center justify-center gap-2'>
+              <span>至</span>
+              <Input
+                name='max'
+                aria-label='最高价'
+                inputMode='decimal'
+                placeholder='最高价'
+                defaultValue={search.max}
+              />
+            </div>
+            {error && (
+              <p role='alert' className='mt-2 text-sm text-destructive'>
+                {error}
+              </p>
+            )}
+          </fieldset>
+          <div className='flex gap-3'>
             <Button
+              type='button'
               variant='outline'
-              size='sm'
-              disabled={page <= 1}
-              onClick={() =>
-                navigate({
-                  to: '/',
-                  search: (prev) => ({ ...prev, page: page - 1 }),
-                })
-              }
+              onClick={() => {
+                apply({ min: undefined, max: undefined, cond: undefined })
+                setOpen(false)
+              }}
             >
-              <ChevronLeft /> 上一页
+              重置
             </Button>
-            <span className='text-sm text-muted-foreground'>
-              {page} / {totalPages}
-            </span>
-            <Button
-              variant='outline'
-              size='sm'
-              disabled={page >= totalPages}
-              onClick={() =>
-                navigate({
-                  to: '/',
-                  search: (prev) => ({ ...prev, page: page + 1 }),
-                })
-              }
-            >
-              下一页 <ChevronRight />
+            <Button type='submit' className='flex-1'>
+              应用筛选
             </Button>
           </div>
-        )}
-        {totalItems > 0 && (
-          <p className='mt-2 text-center text-xs text-muted-foreground'>
-            每页 {pageSize} 件 · 共 {totalItems} 件
-          </p>
-        )}
-      </Main>
-    </>
+        </form>
+      </PopoverContent>
+    </Popover>
   )
 }

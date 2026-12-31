@@ -28,7 +28,11 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 
 const profileFormSchema = z.object({
-  nickname: z.string().min(1, '请输入昵称').max(30, '昵称最多 30 个字符'),
+  nickname: z
+    .string()
+    .trim()
+    .min(1, '请输入昵称')
+    .max(30, '昵称最多 30 个字符'),
   name: z.string().max(30, '姓名最多 30 个字符').optional(),
   campus: z.enum(CAMPUSES),
   phone: z
@@ -106,7 +110,7 @@ export function ProfileForm() {
       <form onSubmit={form.handleSubmit(onSubmit)} className='space-y-6'>
         {/* 头像 */}
         <div className='flex items-center gap-4'>
-          <div className='relative'>
+          <div className='relative shrink-0'>
             <Avatar className='size-20'>
               {userAvatarUrl(user) ? (
                 <AvatarImage src={userAvatarUrl(user)} alt='头像' />
@@ -120,6 +124,7 @@ export function ProfileForm() {
               onClick={() => avatarInputRef.current?.click()}
               className='absolute -end-1 -bottom-1 flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground shadow hover:opacity-90'
               aria-label='更换头像'
+              disabled={uploading}
             >
               {uploading ? (
                 <Loader2 className='size-3.5 animate-spin' />
@@ -138,7 +143,7 @@ export function ProfileForm() {
               }}
             />
           </div>
-          <div className='grid gap-0.5 text-sm'>
+          <div className='grid min-w-0 gap-1 text-sm wrap-anywhere'>
             <span className='font-medium'>{user?.email}</span>
             <span className='text-muted-foreground'>
               点击相机图标更换头像（不超过 5MB）
@@ -209,10 +214,15 @@ export function ProfileForm() {
               <FormItem>
                 <FormLabel>联系电话（选填）</FormLabel>
                 <FormControl>
-                  <Input placeholder='13800000000' {...field} />
+                  <Input
+                    type='tel'
+                    autoComplete='tel'
+                    placeholder='13800000000'
+                    {...field}
+                  />
                 </FormControl>
                 <FormDescription>
-                  发起交易意向后对方可见，方便约面交
+                  可留空，双方也能在站内商量面交
                 </FormDescription>
                 <FormMessage />
               </FormItem>
@@ -227,7 +237,7 @@ export function ProfileForm() {
                 <FormControl>
                   <Input placeholder='微信号' {...field} />
                 </FormControl>
-                <FormDescription>同样会在交易时展示给对方</FormDescription>
+                <FormDescription>仅交易进行期间可见</FormDescription>
                 <FormMessage />
               </FormItem>
             )}
@@ -253,7 +263,9 @@ export function ProfileForm() {
           )}
         />
 
-        <Button type='submit'>保存修改</Button>
+        <Button type='submit' disabled={form.formState.isSubmitting}>
+          {form.formState.isSubmitting ? '保存中…' : '保存修改'}
+        </Button>
       </form>
     </Form>
   )

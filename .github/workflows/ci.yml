@@ -31,9 +31,6 @@ jobs:
       - name: Lint the code
         run: pnpm lint
 
-      # - name: Analyze unused files and dependencies
-      #   run: pnpm knip
-
       - name: Run Prettier check
         run: pnpm format:check
 
@@ -42,6 +39,20 @@ jobs:
 
       - name: Run tests
         run: pnpm test
+
+      - name: Prepare PocketBase 0.40.6 for isolated tests
+        working-directory: server
+        run: |
+          curl -fsSL --retry 3 https://github.com/pocketbase/pocketbase/releases/download/v0.40.6/pocketbase_0.40.6_linux_amd64.zip -o "$RUNNER_TEMP/pocketbase.zip"
+          echo "0e1f609158ed945f809f8a02ae012aa0427129c66ebb63c1aee76f2c0309373f  $RUNNER_TEMP/pocketbase.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/pocketbase.zip" pocketbase
+          chmod +x pocketbase
+
+      - name: Verify permissions and transaction consistency
+        run: pnpm test:server
+
+      - name: Exercise buyer, seller, and moderator journeys
+        run: pnpm test:demo
 
       - name: Build the project
         run: pnpm build

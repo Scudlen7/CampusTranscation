@@ -53,6 +53,7 @@ const queryClient = new QueryClient({
 const router = createRouter({
   routeTree,
   context: { queryClient },
+  scrollRestoration: true,
   defaultPreload: 'intent',
   defaultPreloadStaleTime: 0,
 })

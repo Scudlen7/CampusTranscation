@@ -1,4 +1,3 @@
-import { AxiosError } from 'axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { handleServerError } from './handle-server-error'
 
@@ -18,49 +17,43 @@ describe('handleServerError', () => {
   it('shows a generic message when the error is not recognised', () => {
     handleServerError(new Error('network'))
 
-    expect(toastError).toHaveBeenCalledWith('Something went wrong!')
+    expect(toastError).toHaveBeenCalledWith('操作失败，请稍后重试')
   })
 
   it('maps a plain object with status 204 to the no-content message', () => {
     handleServerError({ status: 204 })
 
-    expect(toastError).toHaveBeenCalledWith('No content.')
+    expect(toastError).toHaveBeenCalledWith('暂无内容')
   })
 
-  it('prefers the API title when the error is an Axios error with response data', () => {
-    const error = new AxiosError('Bad request')
-    error.response = {
-      status: 422,
-      data: { title: 'Validation failed' },
-    } as AxiosError['response']
-
-    handleServerError(error)
+  it('prefers the API title when present', () => {
+    handleServerError({
+      response: { status: 422, data: { title: 'Validation failed' } },
+    })
 
     expect(toastError).toHaveBeenCalledWith('Validation failed')
   })
 
-  it('falls back to the generic message when Axios response has no data.title', () => {
-    const error = new AxiosError('Request failed')
-    error.response = {
-      status: 500,
-      data: {},
-    } as AxiosError['response']
+  it('falls back to the generic message when the response has no data.title', () => {
+    handleServerError({ response: { status: 500, data: {} } })
 
-    handleServerError(error)
-
-    expect(toastError).toHaveBeenCalledWith('Something went wrong!')
+    expect(toastError).toHaveBeenCalledWith('操作失败，请稍后重试')
   })
 
-  it('falls back to the generic message when Axios data.title is an empty string', () => {
-    const error = new AxiosError('Bad request')
-    error.response = {
-      status: 400,
-      data: { title: '' },
-    } as AxiosError['response']
+  it('falls back to the generic message when data.title is an empty string', () => {
+    handleServerError({ response: { status: 400, data: { title: '' } } })
 
-    handleServerError(error)
+    expect(toastError).toHaveBeenCalledWith('操作失败，请稍后重试')
+  })
 
-    expect(toastError).toHaveBeenCalledWith('Something went wrong!')
+  it.each([
+    [401, '登录已失效，请重新登录'],
+    [403, '当前账号没有操作权限'],
+    [404, '内容不存在或暂不可见'],
+    [0, '网络连接失败，请检查网络后重试'],
+  ] as const)('explains PocketBase status %i in Chinese', (status, message) => {
+    handleServerError({ status })
+    expect(toastError).toHaveBeenCalledWith(message)
   })
 
   it('logs the error to the console in development', () => {

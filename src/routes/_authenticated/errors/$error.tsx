@@ -1,12 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Header } from '@/components/layout/header'
-import { ProfileDropdown } from '@/components/profile-dropdown'
-import { ThemeSwitch } from '@/components/theme-switch'
-import { ForbiddenError } from '@/features/errors/forbidden'
-import { GeneralError } from '@/features/errors/general-error'
-import { MaintenanceError } from '@/features/errors/maintenance-error'
-import { NotFoundError } from '@/features/errors/not-found-error'
-import { UnauthorisedError } from '@/features/errors/unauthorized-error'
+import {
+  ForbiddenError,
+  GeneralError,
+  MaintenanceError,
+  NotFoundError,
+  UnauthorisedError,
+} from '@/features/errors'
 
 export const Route = createFileRoute('/_authenticated/errors/$error')({
   component: RouteComponent,
@@ -27,10 +26,6 @@ function RouteComponent() {
 
   return (
     <>
-      <Header fixed className='border-b'>
-        <ThemeSwitch />
-        <ProfileDropdown />
-      </Header>
       <div className='flex-1 [&>div]:h-full'>
         <ErrorComponent />
       </div>

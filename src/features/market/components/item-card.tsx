@@ -1,156 +1,118 @@
+import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { Eye, Heart, MapPin, Store } from 'lucide-react'
+import { Heart, MapPin, Store } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import {
   formatPrice,
   pbFileUrl,
   timeAgo,
   userDisplayName,
+  ITEM_STATUS_LABELS,
   type ExpandItemSeller,
 } from '@/lib/pb'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardFooter } from '@/components/ui/card'
-
-const CONDITION_VARIANTS: Record<string, string> = {
-  全新: 'default',
-  几乎全新: 'secondary',
-  轻微使用痕迹: 'outline',
-  明显使用痕迹: 'outline',
-}
+import { cn } from '@/lib/utils'
+import { useToggleFavorite } from '../api'
 
 type ItemCardProps = {
   item: ExpandItemSeller
-  favorited?: boolean
-  onToggleFavorite?: (itemId: string, favorited: boolean) => void
-  hideFavorite?: boolean
+  favoriteId?: string
+  priority?: boolean
+  disabled?: boolean
 }
 
 export function ItemCard({
   item,
-  favorited = false,
-  onToggleFavorite,
-  hideFavorite = false,
+  favoriteId,
+  priority,
+  disabled,
 }: ItemCardProps) {
-  const { auth } = useAuthStore()
-  const isMine = auth.user?.id === item.seller
+  const isMine = useAuthStore((s) => s.auth.user?.id === item.seller)
+  const toggle = useToggleFavorite()
+  const [failed, setFailed] = useState<string>()
+  const saved = toggle.isPending ? !toggle.variables.favoriteId : !!favoriteId
   const cover = item.images?.[0]
-  const coverUrl = cover
-    ? pbFileUrl(item, cover, { thumb: '600x450' })
-    : undefined
-  const seller = item.sellerProfile
+  const campus = item.campus || item.sellerProfile?.campus
+  const seller = isMine ? '我发布的' : userDisplayName(item.sellerProfile)
 
   return (
-    <Card className='group gap-0 overflow-hidden py-0 transition-shadow hover:shadow-lg'>
+    <article className='group relative min-w-0'>
       <Link
         to='/items/$id'
         params={{ id: item.id }}
-        className='block aspect-[4/3] overflow-hidden bg-muted'
+        className='block rounded-xl'
       >
-        {coverUrl ? (
-          <img
-            src={coverUrl}
-            alt={item.title}
-            loading='lazy'
-            className='size-full object-cover transition-transform duration-300 group-hover:scale-105'
-          />
-        ) : (
-          <div className='flex size-full items-center justify-center text-muted-foreground'>
-            <Store className='size-10' />
-          </div>
-        )}
-        {item.status !== 'on_sale' && (
-          <div className='relative'>
-            <Badge
-              variant='destructive'
-              className='absolute -top-[calc(100%+1.5rem)] left-2 backdrop-blur'
-            >
-              {item.status === 'sold'
-                ? '已售出'
-                : item.status === 'reserved'
-                  ? '已预订'
-                  : '已下架'}
-            </Badge>
-          </div>
-        )}
-      </Link>
-      <CardContent className='grid gap-1.5 p-3'>
-        <Link
-          to='/items/$id'
-          params={{ id: item.id }}
-          className='line-clamp-2 text-sm leading-snug font-medium hover:text-primary'
-        >
-          {item.title}
-        </Link>
-        <div className='flex items-baseline gap-2'>
-          <span className='text-lg font-bold text-primary'>
-            {formatPrice(item.price)}
-          </span>
-          {item.originalPrice ? (
-            <span className='text-xs text-muted-foreground line-through'>
-              {formatPrice(item.originalPrice)}
+        <div className='relative grid aspect-square place-items-center overflow-hidden rounded-xl bg-muted sm:aspect-[6/5]'>
+          {cover && failed !== cover ? (
+            <img
+              src={pbFileUrl(item, cover, { thumb: '600x600f' })}
+              onError={() => setFailed(cover)}
+              alt=''
+              loading={priority ? 'eager' : 'lazy'}
+              className='absolute inset-0 size-full object-cover transition-transform duration-300 motion-safe:group-hover:scale-[1.035]'
+            />
+          ) : (
+            <span className='grid justify-items-center gap-2 text-sm text-muted-foreground'>
+              <Store className='size-8' /> 暂无图片
             </span>
-          ) : null}
+          )}
+          {item.status !== 'on_sale' && (
+            <span className='absolute start-2.5 top-2.5 rounded-md bg-black/75 px-2 py-1 text-xs font-medium text-white'>
+              {ITEM_STATUS_LABELS[item.status]}
+            </span>
+          )}
         </div>
-        <div className='flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground'>
-          <Badge
-            variant={
-              (CONDITION_VARIANTS[item.condition] ?? 'outline') as
-                | 'default'
-                | 'secondary'
-                | 'outline'
-            }
-            className='px-1.5 text-[11px] font-normal'
+        <div className='mt-2.5 grid grid-cols-1 gap-1.5 px-0.5 md:mt-3'>
+          <h3
+            className='truncate text-sm font-semibold group-hover:text-primary sm:text-base'
+            title={item.title}
           >
-            {item.condition}
-          </Badge>
-          {item.expand?.category && (
-            <span className='text-muted-foreground/70'>
-              {item.expand.category.name}
-            </span>
-          )}
-          {(item.campus || seller?.campus) && (
-            <span className='text-muted-foreground/70'>
-              {item.campus || seller?.campus}
-            </span>
-          )}
-          {item.location && (
-            <span className='flex items-center gap-0.5 truncate'>
-              <MapPin className='size-3' />
-              {item.location}
-            </span>
-          )}
-        </div>
-      </CardContent>
-      <CardFooter className='flex items-center justify-between p-3 pt-0 text-xs text-muted-foreground'>
-        <span className='truncate'>
-          {isMine ? '我发布的' : userDisplayName(seller)} ·{' '}
-          {timeAgo(item.created)}
-        </span>
-        <span className='flex shrink-0 items-center gap-2'>
-          <span className='flex items-center gap-0.5'>
-            <Eye className='size-3' />
-            {item.views ?? 0}
-          </span>
-          {!hideFavorite && !isMine && onToggleFavorite ? (
-            <Button
-              variant='ghost'
-              size='icon'
-              className='size-6 text-muted-foreground hover:text-destructive'
-              onClick={() => onToggleFavorite(item.id, favorited)}
-              aria-label={favorited ? '取消收藏' : '收藏'}
+            {item.title}
+          </h3>
+          <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+            <span
+              className={cn(
+                'text-xl leading-6 font-bold tracking-tight text-price tabular-nums sm:text-[1.35rem]',
+                item.price >= 1_000_000 && 'max-[375px]:text-base'
+              )}
             >
-              <Heart
-                className={
-                  favorited
-                    ? 'size-3.5 fill-destructive text-destructive'
-                    : 'size-3.5'
-                }
-              />
-            </Button>
-          ) : null}
-        </span>
-      </CardFooter>
-    </Card>
+              {formatPrice(item.price)}
+            </span>
+            {item.originalPrice > item.price && (
+              <del className='text-xs text-muted-foreground'>
+                {formatPrice(item.originalPrice)}
+              </del>
+            )}
+            <span className='ms-auto hidden text-xs text-muted-foreground sm:block'>
+              {item.condition}
+            </span>
+          </div>
+          <div className='flex min-w-0 items-center gap-1 text-xs text-muted-foreground max-[360px]:flex-wrap sm:mt-1 sm:gap-2'>
+            {campus && (
+              <span className='flex shrink-0 items-center gap-1'>
+                <MapPin className='size-3.5' />
+                {campus}
+              </span>
+            )}
+            <span className='hidden truncate sm:inline'>{seller}</span>
+            <span className='ms-auto shrink-0'>{timeAgo(item.created)}</span>
+          </div>
+        </div>
+      </Link>
+      {!isMine && (
+        <button
+          type='button'
+          aria-pressed={saved}
+          aria-label={saved ? '取消收藏' : '收藏'}
+          disabled={disabled || toggle.isPending}
+          onClick={() => toggle.mutate({ itemId: item.id, favoriteId })}
+          className={cn(
+            'absolute end-2 top-2 grid size-9 place-items-center rounded-full bg-white/95 text-[#27413a] shadow-sm transition-colors hover:bg-white hover:text-[#ba2d43] active:scale-95 sm:end-3 sm:top-3',
+            saved && 'text-[#ba2d43]'
+          )}
+        >
+          <Heart className={cn('size-[1.125rem]', saved && 'fill-current')} />
+        </button>
+      )}
+    </article>
   )
 }

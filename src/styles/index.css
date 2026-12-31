@@ -2,6 +2,19 @@
 @import 'tw-animate-css';
 @import './theme.css';
 
+@font-face {
+  font-family: Inter;
+  src: url('/fonts/inter.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Manrope;
+  src: url('/fonts/manrope.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @layer base {
@@ -11,15 +24,35 @@
     scrollbar-color: var(--border) transparent;
   }
   html {
-    @apply overflow-x-hidden;
-  }
-  body {
-    @apply min-h-svh w-full bg-background text-foreground has-[div[data-variant='inset']]:bg-sidebar;
+    scroll-padding-block: 5.5rem;
   }
 
-  /* Override Radix scroll locking for sticky headers */
-  body[data-scroll-locked] {
-    overflow: unset !important;
+  body {
+    @apply min-h-svh bg-background text-foreground;
+  }
+
+  ::selection {
+    @apply bg-primary text-primary-foreground;
+  }
+
+  input,
+  textarea {
+    caret-color: var(--primary);
+  }
+  a,
+  button {
+    text-underline-offset: 0.22em;
+  }
+  a:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+  h1,
+  h2,
+  h3,
+  p {
+    overflow-wrap: anywhere;
   }
 
   /* Cursor pointer for buttons */
@@ -55,6 +88,68 @@
 
 @utility faded-bottom {
   @apply after:pointer-events-none after:absolute after:inset-s-0 after:bottom-0 after:hidden after:h-32 after:w-full after:rounded-b-2xl after:bg-[linear-gradient(180deg,transparent_10%,var(--background)_70%)] md:after:block;
+}
+
+@utility market-width {
+  width: min(100%, 80rem);
+  margin-inline: auto;
+  padding-inline: 1rem;
+  @media (width >= 40rem) {
+    padding-inline: 2rem;
+  }
+}
+
+@layer components {
+  .market-nav {
+    @apply ms-6 flex h-full items-stretch gap-7 text-[15px] font-medium text-muted-foreground lg:ms-12 lg:gap-10;
+  }
+  .market-nav a {
+    @apply relative items-center justify-center transition-colors hover:text-primary;
+  }
+  .market-nav a:not([href='/items/new']) {
+    display: flex;
+  }
+  .market-nav a[data-status='active'] {
+    @apply font-bold text-primary;
+  }
+  @media (width >= 48rem) {
+    .market-nav a[data-status='active']::after {
+      content: '';
+      @apply absolute inset-x-1 bottom-0 h-0.75 rounded-t-sm bg-primary;
+    }
+  }
+  @media (width < 48rem) {
+    .market-shell {
+      padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    }
+    .market-nav {
+      @apply fixed inset-x-0 bottom-0 m-0 grid h-auto grid-cols-5 gap-0 border-t bg-card px-1 text-xs;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .market-nav a {
+      @apply flex min-h-16 flex-col gap-1;
+    }
+    .market-nav a[href='/items/new'] svg {
+      @apply -mt-2 size-8 rounded-full bg-primary p-1 text-primary-foreground;
+    }
+  }
+  .page-title {
+    @apply text-2xl leading-snug font-bold md:text-[1.75rem];
+  }
+  .item-grid {
+    @apply grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-8 md:grid-cols-3 lg:grid-cols-4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* styles.css */

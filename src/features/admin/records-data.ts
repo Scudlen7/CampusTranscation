@@ -2,13 +2,23 @@ import {
   ITEM_STATUS_LABELS,
   ORDER_STATUS_LABELS,
   WISH_STATUS_LABELS,
+  REPORT_STATUS_LABELS,
+  type ExpandItemComment,
+  type ReportRecord,
   type ExpandItemSeller,
   type ExpandWish,
   type OrdersRecord,
   type UsersRecord,
 } from '@/lib/pb'
 
-export type AdminSection = 'users' | 'items' | 'wishes' | 'orders' | 'history'
+export type AdminSection =
+  | 'users'
+  | 'items'
+  | 'wishes'
+  | 'orders'
+  | 'history'
+  | 'reports'
+  | 'item_comments'
 
 type Account = Pick<
   UsersRecord,
@@ -40,6 +50,8 @@ type History = {
 }
 export type AdminRecord =
   | Account
+  | ExpandItemComment
+  | ReportRecord
   | Trade
   | History
   | ExpandItemSeller
@@ -51,11 +63,13 @@ export const actionLabels = {
   restrict: '限制账号',
   unrestrict: '解除限制',
   cancel: '取消意向',
+  dismiss: '结束核查',
 }
 export type AdminAction = keyof typeof actionLabels
 
 export const actionDescriptions: Record<AdminAction, string> = {
-  hide: '内容将从市场或许愿墙移除。已接受的交易仍可处理。',
+  hide: '将隐藏公开内容，已接受的交易仍可处理。',
+  dismiss: '将这条举报标记为已结案，保留内容当前的展示状态。',
   restore: '内容将按原有状态恢复展示。',
   restrict:
     '账号将暂停发布商品、发布许愿和发起新购买意向。仍可登录和处理已有交易。',
@@ -73,22 +87,34 @@ export const recordLists: Record<
     filters: Record<string, string>
   }
 > = {
+  reports: {
+    collection: 'reports',
+    search: ['targetLabel', 'reason', 'target', 'id'],
+    placeholder: '举报对象、原因或编号',
+    filters: REPORT_STATUS_LABELS,
+  },
+  item_comments: {
+    collection: 'item_comments',
+    search: ['content', 'user', 'item', 'id'],
+    placeholder: '留言、作者或商品 ID',
+    filters: visibility,
+  },
   users: {
     collection: 'admin_accounts',
     search: ['email', 'nickname', 'name', 'id'],
-    placeholder: '搜索邮箱、姓名或账号 ID',
+    placeholder: '邮箱、姓名或账号 ID',
     filters: { restricted: '已限制', active: '正常账号', admin: '管理员' },
   },
   items: {
     collection: 'items',
     search: ['title', 'description', 'id', 'seller'],
-    placeholder: '搜索标题、描述或卖家 ID',
+    placeholder: '标题、描述或卖家 ID',
     filters: { ...visibility, ...ITEM_STATUS_LABELS },
   },
   wishes: {
     collection: 'wishes',
     search: ['title', 'description', 'id', 'user'],
-    placeholder: '搜索标题、描述或发布者 ID',
+    placeholder: '标题、描述或发布者 ID',
     filters: { ...visibility, ...WISH_STATUS_LABELS },
   },
   orders: {
@@ -101,13 +127,13 @@ export const recordLists: Record<
       'buyerId',
       'sellerId',
     ],
-    placeholder: '搜索商品、买卖双方或意向 ID',
+    placeholder: '商品、买卖方或意向 ID',
     filters: ORDER_STATUS_LABELS,
   },
   history: {
     collection: 'admin_actions',
     search: ['targetLabel', 'reason', 'actorName', 'target'],
-    placeholder: '搜索对象、原因或管理员',
+    placeholder: '对象、原因或管理员',
     filters: actionLabels,
   },
 }

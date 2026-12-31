@@ -8,7 +8,8 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-const BASE = 'http://127.0.0.1:5173'
+const demo = process.argv.includes('--demo')
+const BASE = demo ? 'http://127.0.0.1:5174' : 'http://127.0.0.1:5173'
 const DEMO_EMAIL = process.env.PB_DEMO_EMAIL || 'demo@campus.test'
 const DEMO_PASSWORD = process.env.PB_DEMO_PASSWORD || 'Test123456!'
 const OUT = fileURLToPath(new URL('../../.preview/', import.meta.url))
@@ -21,7 +22,7 @@ const errors = []
 page.on('pageerror', (error) => errors.push(error.message))
 page.on('response', (response) => {
   const { pathname, port } = new URL(response.url())
-  if (port === '8090' && response.status() >= 400) {
+  if (port === (demo ? '8091' : '8090') && response.status() >= 400) {
     errors.push(`${response.request().method()} ${pathname}: ${response.status()}`)
   }
 })
@@ -87,8 +88,7 @@ try {
   // 9. 退出登录
   await page.goto(BASE + '/', { waitUntil: 'networkidle' })
   await page.waitForTimeout(500)
-  await page.getByRole('button', { name: '校园淘客' })
-    .or(page.getByRole('button', { name: DEMO_EMAIL })).first().click()
+  await page.getByRole('button', { name: /个人菜单/ }).click()
   await page.waitForTimeout(500)
   await page.getByText('退出登录').last().click()
   await page.waitForTimeout(500)

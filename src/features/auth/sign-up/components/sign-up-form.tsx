@@ -32,7 +32,11 @@ const formSchema = z
     email: z.email({
       error: (iss) => (iss.input === '' ? '请输入邮箱' : '邮箱格式不正确'),
     }),
-    nickname: z.string().min(1, '请输入昵称').max(30, '昵称最多 30 个字符'),
+    nickname: z
+      .string()
+      .trim()
+      .min(1, '请输入昵称')
+      .max(30, '昵称最多 30 个字符'),
     campus: z.enum(CAMPUSES, {
       error: () => '请选择所在校区',
     }),
@@ -46,8 +50,9 @@ const formSchema = z
 
 export function SignUpForm({
   className,
+  redirectTo,
   ...props
-}: React.HTMLAttributes<HTMLFormElement>) {
+}: React.HTMLAttributes<HTMLFormElement> & { redirectTo?: string }) {
   const [isLoading, setIsLoading] = useState(false)
   const navigate = useNavigate()
 
@@ -76,7 +81,8 @@ export function SignUpForm({
       // 注册成功后直接登录
       await pb.collection('users').authWithPassword(data.email, data.password)
       toast.success('注册成功，欢迎加入校园集市！')
-      navigate({ to: '/', replace: true })
+      if (redirectTo) await navigate({ href: redirectTo, replace: true })
+      else navigate({ to: '/', replace: true })
     } catch (err: unknown) {
       if (
         err instanceof ClientResponseError &&
@@ -106,7 +112,12 @@ export function SignUpForm({
             <FormItem>
               <FormLabel>邮箱</FormLabel>
               <FormControl>
-                <Input placeholder='name@campus.test' {...field} />
+                <Input
+                  inputMode='email'
+                  autoComplete='username'
+                  placeholder='name@campus.test'
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -156,7 +167,11 @@ export function SignUpForm({
             <FormItem>
               <FormLabel>密码</FormLabel>
               <FormControl>
-                <PasswordInput placeholder='至少 8 位' {...field} />
+                <PasswordInput
+                  autoComplete='new-password'
+                  placeholder='至少 8 位'
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -169,7 +184,11 @@ export function SignUpForm({
             <FormItem>
               <FormLabel>确认密码</FormLabel>
               <FormControl>
-                <PasswordInput placeholder='再次输入密码' {...field} />
+                <PasswordInput
+                  autoComplete='new-password'
+                  placeholder='再次输入密码'
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>

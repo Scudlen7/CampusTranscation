@@ -1,4 +1,10 @@
-import { createContext, useContext, useEffect, useState, useMemo } from 'react'
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { getCookie, setCookie, removeCookie } from '@/lib/cookies'
 
 /**
@@ -53,6 +59,14 @@ const initialState: ThemeProviderState = {
 
 const ThemeContext = createContext<ThemeProviderState>(initialState)
 
+const darkQuery = '(prefers-color-scheme: dark)'
+const systemIsDark = () => window.matchMedia(darkQuery).matches
+function subscribeToAppearance(notify: () => void) {
+  const media = window.matchMedia(darkQuery)
+  media.addEventListener('change', notify)
+  return () => media.removeEventListener('change', notify)
+}
+
 export function ThemeProvider({
   children,
   defaultTheme = DEFAULT_THEME,
@@ -64,46 +78,23 @@ export function ThemeProvider({
     return isTheme(saved) ? saved : defaultTheme
   })
 
-  // Optimized: Memoize the resolved theme calculation to prevent unnecessary re-computations
-  const resolvedTheme = useMemo((): ResolvedTheme => {
-    if (theme === 'system') {
-      return window.matchMedia('(prefers-color-scheme: dark)').matches
-        ? 'dark'
-        : 'light'
-    }
-    return theme as ResolvedTheme
-  }, [theme])
+  const dark = useSyncExternalStore(subscribeToAppearance, systemIsDark)
+  const resolvedTheme: ResolvedTheme =
+    theme === 'system' ? (dark ? 'dark' : 'light') : theme
 
-  useEffect(() => {
-    const root = window.document.documentElement
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
-
-    const applyTheme = (currentResolvedTheme: ResolvedTheme) => {
-      root.classList.remove('light', 'dark', 'warm') // Remove existing theme classes
-      root.classList.add(currentResolvedTheme) // Add the new theme class
-      // 暖色是浅色的变体：必须同时挂 light + warm，
-      // 才能命中 styles/theme.css 里的 `html.light.warm` 暖色变量
-      if (theme === 'warm') {
-        root.classList.add('light', 'warm')
-        root.style.colorScheme = 'light'
-      } else {
-        root.style.colorScheme = currentResolvedTheme
-      }
-    }
-
-    const handleChange = () => {
-      if (theme === 'system') {
-        const systemTheme = mediaQuery.matches ? 'dark' : 'light'
-        applyTheme(systemTheme)
-      }
-    }
-
-    applyTheme(resolvedTheme)
-
-    mediaQuery.addEventListener('change', handleChange)
-
-    return () => mediaQuery.removeEventListener('change', handleChange)
-  }, [theme, resolvedTheme])
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.classList.remove('light', 'dark', 'warm')
+    root.classList.add(resolvedTheme)
+    if (resolvedTheme === 'warm') root.classList.add('light')
+    root.style.colorScheme = resolvedTheme === 'dark' ? 'dark' : 'light'
+    const color = { light: '#ffffff', warm: '#fdf9f3', dark: '#192724' }[
+      resolvedTheme
+    ]
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', color)
+  }, [resolvedTheme])
 
   const setTheme = (theme: Theme) => {
     setCookie(storageKey, theme, THEME_COOKIE_MAX_AGE)

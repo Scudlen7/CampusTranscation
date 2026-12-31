@@ -4,13 +4,13 @@ import { ShieldAlert } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { getCookie } from '@/lib/cookies'
 import { pb, type UsersRecord } from '@/lib/pb'
-import { cn } from '@/lib/utils'
 import { LayoutProvider } from '@/context/layout-provider'
 import { SearchProvider } from '@/context/search-provider'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { AppSidebar } from '@/components/layout/app-sidebar'
 import { SkipToMain } from '@/components/skip-to-main'
 import { useNotificationRealtime } from '@/features/wishes/api'
+import { MarketNav } from './market-nav'
 
 type AuthenticatedLayoutProps = {
   children?: React.ReactNode
@@ -59,41 +59,34 @@ export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
     }
   }, [userId, isAdmin])
 
+  const content = children ?? <Outlet />
   return (
     <SearchProvider isAdmin={isAdmin}>
-      <LayoutProvider>
-        <SidebarProvider defaultOpen={defaultOpen}>
-          <SkipToMain />
-          <AppSidebar />
-          <SidebarInset
-            className={cn(
-              // Set content container, so we can use container queries
-              '@container/content',
-
-              // If layout is fixed, set the height
-              // to 100svh to prevent overflow
-              'has-data-[layout=fixed]:h-svh',
-
-              // If layout is fixed and sidebar is inset,
-              // set the height to 100svh - spacing (total margins) to prevent overflow
-              'peer-data-[variant=inset]:has-data-[layout=fixed]:h-[calc(100svh-(var(--spacing)*4))]'
-            )}
-          >
-            {user?.marketRestricted && !isAdmin && (
-              <div
-                role='status'
-                className='flex items-center gap-2 border-b border-destructive/30 bg-destructive/10 px-4 py-2 text-xs text-destructive'
-              >
-                <ShieldAlert className='size-4 shrink-0' />
-                <span>
-                  你的账号当前处于交易受限状态：暂时无法发布商品、许愿、留言或发起新购买意向，仍可浏览并处理已有交易。
-                </span>
-              </div>
-            )}
-            {children ?? <Outlet />}
-          </SidebarInset>
-        </SidebarProvider>
-      </LayoutProvider>
+      <SkipToMain />
+      {isAdmin ? (
+        <LayoutProvider>
+          <SidebarProvider defaultOpen={defaultOpen}>
+            <AppSidebar />
+            <SidebarInset className='@container/content min-w-0'>
+              {content}
+            </SidebarInset>
+          </SidebarProvider>
+        </LayoutProvider>
+      ) : (
+        <div className='market-shell min-h-svh'>
+          <MarketNav />
+          {user?.marketRestricted && (
+            <div
+              role='status'
+              className='market-width mt-4 flex items-center gap-2 text-sm text-destructive'
+            >
+              <ShieldAlert className='size-5 shrink-0' />
+              账号受限期间可浏览和处理已有交易，暂时不能发布内容、留言或发起新意向。
+            </div>
+          )}
+          {content}
+        </div>
+      )}
     </SearchProvider>
   )
 }

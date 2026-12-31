@@ -1,29 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
-import { z } from 'zod'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
-import { ImagePlus, Loader2, Trash2, Upload } from 'lucide-react'
+import { Link, useBlocker, useNavigate } from '@tanstack/react-router'
+import { Eye, Image, Loader2, MapPin, Package, Upload } from 'lucide-react'
+import { ClientResponseError } from 'pocketbase'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
+import { priceText } from '@/lib/listing'
 import {
   CAMPUSES,
+  ITEM_CONDITIONS,
+  formatPrice,
   pb,
   pbFileUrl,
-  formatPrice,
-  ITEM_CONDITIONS,
   type ExpandItemSeller,
 } from '@/lib/pb'
-import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
 import {
   Form,
   FormControl,
@@ -40,378 +39,343 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
-import { useCategories } from '@/features/market/api'
+import { ConfirmDialog } from '@/components/confirm-dialog'
+import { EmptyState } from '@/components/empty-state'
+import { Main } from '@/components/layout/main'
+import { LoadError } from '@/components/load-error'
+import { useCategories, useItem } from '@/features/market/api'
+import {
+  formSchema,
+  itemBody,
+  loadDraft,
+  saveDraft,
+  type ItemFormValues,
+  type Photo,
+} from './item-form-data'
+import { PhotoPicker } from './photo-picker'
 
-const MAX_IMAGES = 9
-const MAX_SIZE = 5 * 1024 * 1024
-const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
-
-const formSchema = z.object({
-  title: z.string().min(2, '标题至少 2 个字').max(60, '标题最多 60 个字'),
-  description: z
-    .string()
-    .min(5, '描述至少 5 个字')
-    .max(2000, '描述最多 2000 个字'),
-  category: z.string().min(1, '请选择分类'),
-  price: z
-    .string()
-    .min(1, '请输入售价')
-    .refine(
-      (v) => Number.isFinite(Number(v)) && Number(v) > 0,
-      '请输入大于 0 的售价'
-    ),
-  originalPrice: z
-    .string()
-    .optional()
-    .refine(
-      (v) => !v || (Number.isFinite(Number(v)) && Number(v) >= 0),
-      '请输入有效价格'
-    ),
-  condition: z.string().min(1, '请选择成色'),
-  campus: z
-    .string()
-    .refine(
-      (value) => CAMPUSES.some((campus) => campus === value),
-      '请选择所在校区'
-    ),
-  location: z.string().max(100, '位置最多 100 个字符').optional(),
-})
-
-type ItemFormValues = z.infer<typeof formSchema>
-
-/** 根据原价计算推荐售价区间（原价的 4–6 折，保留 1 位小数） */
-function getRecommendedRange(originalPrice: string) {
-  const n = Number(originalPrice)
-  if (!originalPrice || !Number.isFinite(n) || n <= 0) return null
-  const round = (v: number) => Math.round(v * 10) / 10
-  return { min: round(n * 0.4), max: round(n * 0.6) }
+type ItemFormProps = {
+  itemId?: string
+  prefillTitle?: string
+  prefillCategory?: string
 }
 
 export function ItemForm({
   itemId,
   prefillTitle,
   prefillCategory,
+}: ItemFormProps) {
+  const user = useAuthStore((s) => s.auth.user)
+  const { data: item, isLoading, isError, refetch } = useItem(itemId || '')
+  if (!user) return null
+  if (itemId && isLoading)
+    return (
+      <Main className='max-w-6xl'>
+        <Skeleton className='h-96 rounded-2xl' />
+      </Main>
+    )
+  if (itemId && (isError || !item))
+    return (
+      <Main>
+        <LoadError
+          title='无法读取商品'
+          desc='请检查网络或确认商品仍然存在。'
+          onRetry={() => refetch()}
+        />
+      </Main>
+    )
+  if (item && item.seller !== user.id)
+    return (
+      <Main>
+        <EmptyState icon={Package} title='只有卖家可以编辑这件商品'>
+          <Button asChild>
+            <Link to='/items/$id' params={{ id: item.id }}>
+              查看商品
+            </Link>
+          </Button>
+        </EmptyState>
+      </Main>
+    )
+  if (!itemId && user.marketRestricted)
+    return (
+      <Main>
+        <EmptyState icon={Package} title='账号受限期间暂时不能发布商品'>
+          <Button asChild>
+            <Link to='/my/items'>管理已有商品</Link>
+          </Button>
+        </EmptyState>
+      </Main>
+    )
+
+  const draftKey = itemId
+    ? undefined
+    : ['campus-market-draft', user.id, prefillCategory, prefillTitle].join(':')
+  return (
+    <Editor
+      key={draftKey || itemId}
+      draftKey={draftKey}
+      item={item}
+      initial={{
+        title: item?.title ?? prefillTitle ?? '',
+        description: item?.description ?? '',
+        category: item?.category ?? prefillCategory ?? '',
+        price: item ? String(item.price) : '',
+        originalPrice: item?.originalPrice ? String(item.originalPrice) : '',
+        condition: item?.condition ?? '',
+        campus: item?.campus || CAMPUSES.find((c) => c === user.campus) || '',
+        location: item?.location ?? '',
+      }}
+    />
+  )
+}
+
+function Editor({
+  item,
+  initial,
+  draftKey,
 }: {
-  itemId?: string
-  prefillTitle?: string
-  prefillCategory?: string
+  item?: ExpandItemSeller
+  initial: ItemFormValues
+  draftKey?: string
 }) {
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const user = useAuthStore((s) => s.auth.user)
-  const isEdit = !!itemId
-  const restrictedCreate = !isEdit && user?.marketRestricted === true
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const previewUrls = useRef(new Set<string>())
-
-  const { data: categories } = useCategories()
-
-  // 编辑模式：加载已有商品
-  const [existingItem, setExistingItem] = useState<ExpandItemSeller | null>(
-    null
+  const categories = useCategories()
+  const [draft] = useState(() => (draftKey ? loadDraft(draftKey) : undefined))
+  const [draftStatus, setDraftStatus] = useState<
+    'fresh' | 'restored' | 'saved' | 'failed'
+  >(draft ? 'restored' : 'fresh')
+  const [clearing, setClearing] = useState(false)
+  const [photos, setPhotos] = useState<Photo[]>(
+    () =>
+      item?.images.map((value) => ({
+        value,
+        src: pbFileUrl(item, value, { thumb: '600x600f' }),
+      })) ?? []
   )
-  const [loadingItem, setLoadingItem] = useState(isEdit)
-
-  // 已有图片（编辑模式，文件名列表，可删除）
-  const [keptImages, setKeptImages] = useState<string[]>([])
-  const [newImages, setNewImages] = useState<{ file: File; url: string }[]>([])
-  const [submitting, setSubmitting] = useState(false)
-
+  const [photoError, setPhotoError] = useState(false)
+  const saved = useRef(false)
   const form = useForm<ItemFormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: {
-      title: prefillTitle ?? '',
-      description: '',
-      category: prefillCategory ?? '',
-      price: '',
-      originalPrice: '',
-      condition: '',
-      campus: CAMPUSES.find((campus) => campus === user?.campus) ?? '',
-      location: '',
-    },
+    defaultValues: draft ?? initial,
+  })
+  const { isSubmitting, isDirty } = form.formState
+  const values = useWatch({ control: form.control })
+  const changedPhotos = item
+    ? photos.length !== item.images.length ||
+      photos.some((p, i) => p.value !== item.images[i])
+    : photos.length > 0
+  const unsaved =
+    changedPhotos || (isDirty && (!!item || draftStatus === 'failed'))
+  const blocker = useBlocker({
+    shouldBlockFn: () => unsaved && !!pb.authStore.record && !saved.current,
+    enableBeforeUnload: () => unsaved && !saved.current,
+    withResolver: true,
   })
 
   useEffect(() => {
-    if (!itemId) return
-    let cancelled = false
-    pb.collection('items')
-      .getOne<ExpandItemSeller>(itemId)
-      .then((item) => {
-        if (cancelled) return
-        if (item.seller !== pb.authStore.record?.id) {
-          toast.error('只有卖家可以编辑这件商品')
-          navigate({ to: '/items/$id', params: { id: itemId }, replace: true })
-          return
-        }
-        setExistingItem(item)
-        setKeptImages(item.images ?? [])
-        form.reset({
-          title: item.title,
-          description: item.description,
-          category: item.category,
-          price: String(item.price),
-          originalPrice: item.originalPrice ? String(item.originalPrice) : '',
-          condition: item.condition,
-          campus:
-            item.campus ||
-            CAMPUSES.find((campus) => campus === pb.authStore.record?.campus) ||
-            '',
-          location: item.location ?? '',
-        })
-      })
-      .catch(() => {
-        if (cancelled) return
-        toast.error('商品加载失败，可能已被删除')
-        navigate({ to: '/my/items' })
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingItem(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [itemId, form, navigate])
-
-  const totalImages = keptImages.length + newImages.length
-
-  // 原价填写后给出推荐售价区间
-  const originalPriceValue =
-    useWatch({ control: form.control, name: 'originalPrice' }) ?? ''
-  const priceValue = useWatch({ control: form.control, name: 'price' }) ?? ''
-  const recommended = getRecommendedRange(originalPriceValue)
-  const priceNum = Number(priceValue)
-  const priceOutOfOriginal =
-    recommended &&
-    priceValue &&
-    Number.isFinite(priceNum) &&
-    priceNum > Number(originalPriceValue)
-
-  useEffect(() => {
-    const urls = previewUrls.current
-    return () => urls.forEach((url) => URL.revokeObjectURL(url))
-  }, [])
-
-  function handleAddFiles(files: FileList | null) {
-    if (!files) return
-    const incoming = Array.from(files).filter(
-      (f) => IMAGE_TYPES.includes(f.type) && f.size <= MAX_SIZE
-    )
-    const invalid = Array.from(files).length - incoming.length
-    if (invalid > 0) {
-      toast.warning('请上传不超过 5MB 的 JPG、PNG 或 WebP 图片')
-    }
-    const room = MAX_IMAGES - totalImages
-    if (incoming.length > room) toast.warning(`最多上传 ${MAX_IMAGES} 张图片`)
-    const added = incoming.slice(0, room).map((file) => {
-      const url = URL.createObjectURL(file)
-      previewUrls.current.add(url)
-      return { file, url }
+    if (!draftKey) return
+    return form.subscribe({
+      formState: { values: true },
+      callback: ({ values }) => {
+        if (!saved.current)
+          setDraftStatus(saveDraft(draftKey, values) ? 'saved' : 'failed')
+      },
     })
-    setNewImages((prev) => [...prev, ...added])
-  }
+  }, [draftKey, form])
 
-  async function onSubmit(values: ItemFormValues) {
-    if (restrictedCreate || submitting) return
-    if (totalImages === 0) {
-      toast.error('请至少上传一张商品图片')
+  const original = priceText.safeParse(values.originalPrice).success
+    ? Number(values.originalPrice)
+    : 0
+  const price = priceText.safeParse(values.price).success
+    ? Number(values.price)
+    : 0
+  const preview = (
+    <div className='grid min-w-0 gap-3'>
+      {photos.length ? (
+        <img
+          className='aspect-[6/5] w-full rounded-xl object-cover'
+          alt='封面预览'
+          src={photos[0].src}
+        />
+      ) : (
+        <div className='grid aspect-[6/5] content-center justify-items-center gap-2 rounded-xl bg-muted text-sm text-muted-foreground'>
+          <Image className='size-9' />
+          还没有封面
+        </div>
+      )}
+      <p className='line-clamp-2 font-semibold'>
+        {values.title?.trim() || '商品标题'}
+      </p>
+      <div className='flex flex-wrap items-baseline gap-2'>
+        <span className='text-xl font-bold text-price'>
+          {price ? formatPrice(price) : '¥ —'}
+        </span>
+        {original > price && price > 0 && (
+          <del className='text-xs text-muted-foreground'>
+            {formatPrice(original)}
+          </del>
+        )}
+        <span className='ms-auto text-xs text-muted-foreground'>
+          {values.condition}
+        </span>
+      </div>
+      <p className='flex items-center gap-1 text-xs text-muted-foreground'>
+        <MapPin className='size-3.5' />
+        {values.campus || '待选校区'} · 我发布的
+      </p>
+    </div>
+  )
+
+  async function submit(fields: ItemFormValues) {
+    if (isSubmitting || !pb.authStore.record) return
+    if (!photos.length) {
+      setPhotoError(true)
+      document.querySelector<HTMLButtonElement>('[data-add-photo]')?.focus()
       return
     }
-    setSubmitting(true)
+    if (!categories.data?.some((c) => c.id === fields.category)) {
+      form.setError(
+        'category',
+        { message: '请重新选择有效分类' },
+        { shouldFocus: true }
+      )
+      return
+    }
     try {
-      const fd = new FormData()
-      fd.append('title', values.title)
-      fd.append('description', values.description)
-      fd.append('category', values.category)
-      fd.append('price', values.price)
-      fd.append('originalPrice', values.originalPrice || '0')
-      fd.append('condition', values.condition)
-      fd.append('campus', values.campus)
-      fd.append('location', values.location || '')
-
-      if (isEdit) {
-        for (const name of existingItem?.images ?? []) {
-          if (!keptImages.includes(name)) fd.append('images-', name)
-        }
-        newImages.forEach(({ file }) => fd.append('images+', file))
-        await pb.collection('items').update(itemId as string, fd)
-        qc.invalidateQueries({ queryKey: ['item', itemId] })
-        toast.success('商品已更新')
-        navigate({ to: '/items/$id', params: { id: itemId as string } })
-      } else {
-        newImages.forEach(({ file }) => fd.append('images', file))
-        fd.append('seller', pb.authStore.record?.id as string)
-        fd.append('status', 'on_sale')
-        const created = await pb.collection('items').create(fd)
-        toast.success('发布成功！')
-        navigate({ to: '/items/$id', params: { id: created.id } })
-      }
-      qc.invalidateQueries({ queryKey: ['my-items'] })
-      qc.invalidateQueries({ queryKey: ['market-items'] })
-    } catch (err: unknown) {
-      if (pb.authStore.record?.marketRestricted && !isEdit) {
-        toast.error('你的账号当前处于交易受限状态，暂时无法发布商品')
-      } else {
-        const msg = String((err as { message?: string })?.message ?? '')
-        if (msg.includes('seller') || msg.includes('status')) {
-          toast.error('发布失败：登录状态异常，请重新登录后重试')
-        } else {
-          toast.error(isEdit ? '更新失败，请重试' : '发布失败，请重试')
-        }
-      }
-    } finally {
-      setSubmitting(false)
+      const body = itemBody(
+        fields,
+        photos,
+        item ? undefined : pb.authStore.record.id
+      )
+      if (item && !changedPhotos) body.delete('images')
+      const items = pb.collection('items')
+      const options = { expand: 'category' }
+      const result = item
+        ? await items.update<ExpandItemSeller>(item.id, body, options)
+        : await items.create<ExpandItemSeller>(body, options)
+      const queryKey = ['item', result.id]
+      await qc.cancelQueries({ queryKey })
+      qc.setQueryData(queryKey, result)
+      saved.current = true
+      if (draftKey) saveDraft(draftKey)
+      for (const key of [
+        'my-items',
+        'market-items',
+        'my-favorites',
+        'my-orders',
+      ])
+        qc.invalidateQueries({ queryKey: [key] })
+      toast.success(item ? '商品已更新' : '发布成功')
+      navigate({ to: '/items/$id', params: { id: result.id }, replace: true })
+    } catch (error) {
+      if (pb.authStore.record?.marketRestricted && !item)
+        toast.error('账号受限，暂时无法发布商品')
+      else if (error instanceof ClientResponseError && error.status === 400)
+        toast.error(error.message || '请检查商品信息和图片格式')
+      else toast.error('保存失败，内容已保留，请检查网络后重试')
     }
   }
 
-  if (loadingItem) {
-    return (
-      <div className='flex justify-center py-24'>
-        <Loader2 className='size-8 animate-spin text-muted-foreground' />
-      </div>
-    )
-  }
+  const options = [
+    {
+      name: 'category',
+      label: '分类',
+      values: categories.data?.map((c) => ({ key: c.id, label: c.name })) ?? [],
+    },
+    {
+      name: 'condition',
+      label: '成色',
+      values: ITEM_CONDITIONS.map((v) => ({ key: v, label: v })),
+    },
+    {
+      name: 'campus',
+      label: '所在校区',
+      values: CAMPUSES.map((v) => ({ key: v, label: v })),
+    },
+  ] as const
 
   return (
-    <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit(onSubmit)}
-        className='mx-auto grid w-full max-w-2xl gap-6'
-      >
-        <Card className='gap-4'>
-          <CardHeader>
-            <CardTitle>{isEdit ? '编辑商品' : '发布二手商品'}</CardTitle>
-            <CardDescription>
-              {isEdit
-                ? '修改商品信息后保存'
-                : '填写商品信息，上传实物照片更容易卖出哦'}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className='grid gap-4'>
-            <FormField
-              control={form.control}
-              name='title'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>标题</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder='例如：考研数学复习全书 2026版'
-                      maxLength={60}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+    <Main pageTitle={item ? '编辑商品' : '发布闲置'} className='max-w-6xl'>
+      <div className='mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-7'>
+        <h1 className='text-2xl font-bold tracking-tight sm:text-3xl'>
+          {item ? '编辑商品' : '发布闲置'}
+        </h1>
+        <Dialog>
+          <DialogTrigger asChild>
+            <Button variant='outline' className='lg:hidden'>
+              <Eye />
+              预览
+            </Button>
+          </DialogTrigger>
+          <DialogContent
+            aria-describedby={undefined}
+            className='max-h-[90dvh] overflow-y-auto rounded-2xl bg-card sm:max-w-sm'
+          >
+            <DialogTitle>集市预览</DialogTitle>
+            {preview}
+          </DialogContent>
+        </Dialog>
+      </div>
+      <div className='grid items-start gap-8 lg:grid-cols-[1fr_21rem]'>
+        <Form {...form}>
+          <form
+            noValidate
+            onSubmit={(event) =>
+              void form.handleSubmit(submit, () =>
+                setPhotoError(!photos.length)
+              )(event)
+            }
+            className='grid min-w-0 gap-6 rounded-2xl border bg-card p-4 sm:p-7'
+          >
+            {draftKey && (
+              <div className='flex items-center justify-between gap-2 text-xs leading-5 text-muted-foreground sm:text-sm'>
+                <span role='status'>
+                  {draftStatus === 'failed'
+                    ? '当前浏览器无法暂存草稿，请勿关闭页面。'
+                    : draftStatus === 'restored'
+                      ? '已恢复文字草稿，请重新添加照片。'
+                      : draftStatus === 'saved'
+                        ? '文字已暂存到当前标签页，照片不保存。'
+                        : '文字会自动暂存到当前标签页，照片不保存。'}
+                </span>
+                {(draftStatus === 'saved' || draftStatus === 'restored') && (
+                  <button
+                    type='button'
+                    disabled={isSubmitting}
+                    onClick={() => setClearing(true)}
+                    className='shrink-0 py-1 text-primary hover:underline'
+                  >
+                    清空文字
+                  </button>
+                )}
+              </div>
+            )}
+            <PhotoPicker
+              disabled={isSubmitting}
+              photos={photos}
+              onChange={(next) => {
+                setPhotos(next)
+                setPhotoError(!next.length)
+              }}
+              error={photoError}
             />
-
-            <FormField
-              control={form.control}
-              name='description'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>描述</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder='描述一下使用时长、成色细节、出售原因、是否可小刀等'
-                      rows={5}
-                      maxLength={2000}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <div className='grid gap-4 sm:grid-cols-2'>
+            <fieldset
+              className='grid min-w-0 gap-5 border-t pt-5'
+              disabled={isSubmitting}
+            >
               <FormField
                 control={form.control}
-                name='category'
+                name='title'
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>分类</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger className='w-full'>
-                          <SelectValue placeholder='选择分类' />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {categories?.map((c) => (
-                          <SelectItem key={c.id} value={c.id}>
-                            {c.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name='condition'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>成色</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger className='w-full'>
-                          <SelectValue placeholder='选择成色' />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {ITEM_CONDITIONS.map((c) => (
-                          <SelectItem key={c} value={c}>
-                            {c}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <div className='grid gap-4 sm:grid-cols-2'>
-              <FormField
-                control={form.control}
-                name='campus'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>所在校区</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger className='w-full'>
-                          <SelectValue placeholder='选择校区' />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {CAMPUSES.map((c) => (
-                          <SelectItem key={c} value={c}>
-                            {c}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name='location'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>交易位置（选填）</FormLabel>
+                    <FormLabel>商品标题</FormLabel>
                     <FormControl>
                       <Input
-                        placeholder='例如：中北5舍 / 秋林阁食堂门口'
-                        maxLength={100}
+                        placeholder='例如，考研数学复习全书 2026 版'
+                        maxLength={60}
                         {...field}
                       />
                     </FormControl>
@@ -419,166 +383,200 @@ export function ItemForm({
                   </FormItem>
                 )}
               />
-            </div>
-
-            <div className='grid gap-4 sm:grid-cols-2'>
               <FormField
                 control={form.control}
-                name='price'
+                name='description'
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>售价（¥）</FormLabel>
-                    <FormControl>
-                      <Input placeholder='35' inputMode='decimal' {...field} />
-                    </FormControl>
-                    {recommended && (
-                      <div
-                        role='status'
-                        className='rounded-md border border-primary/30 bg-primary/5 px-2.5 py-1.5 text-xs text-foreground'
-                      >
-                        <span className='font-medium text-primary'>
-                          推荐售价 {formatPrice(recommended.min)} –{' '}
-                          {formatPrice(recommended.max)}
-                        </span>
-                        <span className='text-muted-foreground'>
-                          {' '}
-                          （原价的 4–6 折，校园二手更容易出手）
-                        </span>
-                      </div>
-                    )}
-                    {priceOutOfOriginal && (
-                      <p className='text-xs text-destructive'>
-                        售价高于原价，请确认是否填写有误
-                      </p>
-                    )}
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name='originalPrice'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>原价（选填）</FormLabel>
-                    <FormControl>
-                      <Input placeholder='98' inputMode='decimal' {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            {/* 图片上传 */}
-            <div className='grid gap-2'>
-              <div className='flex items-center justify-between'>
-                <FormLabel className='mb-0'>商品图片</FormLabel>
-                <span className='text-xs text-muted-foreground'>
-                  {totalImages}/{MAX_IMAGES} 张，每张不超过 5MB
-                </span>
-              </div>
-              <div className='@container/content grid grid-cols-4 gap-2 sm:grid-cols-5'>
-                {existingItem &&
-                  keptImages.map((filename) => (
-                    <div
-                      key={filename}
-                      className='relative aspect-square overflow-hidden rounded-md border bg-muted'
-                    >
-                      <img
-                        src={pbFileUrl(existingItem, filename, {
-                          thumb: '150x150',
-                        })}
-                        alt='商品图'
-                        className='size-full object-cover'
-                      />
-                      <button
-                        type='button'
-                        onClick={() =>
-                          setKeptImages((prev) =>
-                            prev.filter((name) => name !== filename)
-                          )
-                        }
-                        className='absolute end-1 top-1 flex size-8 items-center justify-center rounded-md bg-black/70 text-white hover:bg-destructive focus-visible:ring-2 focus-visible:ring-ring'
-                        aria-label='删除图片'
-                      >
-                        <Trash2 className='size-4' />
-                      </button>
+                    <div className='flex items-center justify-between gap-2'>
+                      <FormLabel>商品描述</FormLabel>
+                      <span className='text-xs text-muted-foreground'>
+                        {field.value.length} / 2000
+                      </span>
                     </div>
-                  ))}
-                {newImages.map(({ url }) => (
-                  <div
-                    key={url}
-                    className='relative aspect-square overflow-hidden rounded-md border bg-muted'
-                  >
-                    <img
-                      src={url}
-                      alt='新图片'
-                      className='size-full object-cover'
-                    />
-                    <button
-                      type='button'
-                      onClick={() => {
-                        URL.revokeObjectURL(url)
-                        previewUrls.current.delete(url)
-                        setNewImages((prev) =>
-                          prev.filter((image) => image.url !== url)
-                        )
-                      }}
-                      className='absolute end-1 top-1 flex size-8 items-center justify-center rounded-md bg-black/70 text-white hover:bg-destructive focus-visible:ring-2 focus-visible:ring-ring'
-                      aria-label='删除图片'
-                    >
-                      <Trash2 className='size-4' />
-                    </button>
-                  </div>
-                ))}
-                {totalImages < MAX_IMAGES && (
-                  <button
-                    type='button'
-                    onClick={() => fileInputRef.current?.click()}
-                    className={cn(
-                      'flex aspect-square flex-col items-center justify-center gap-1 rounded-md border border-dashed text-muted-foreground transition-colors hover:border-primary hover:text-primary'
-                    )}
-                  >
-                    <ImagePlus className='size-5' />
-                    <span className='text-[11px]'>添加图片</span>
-                  </button>
+                    <FormControl>
+                      <Textarea
+                        placeholder='说说用了多久、有没有瑕疵、附带哪些配件，以及转让原因。'
+                        maxLength={2000}
+                        className='max-h-64 min-h-28 resize-y leading-6'
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
                 )}
-              </div>
-              <input
-                ref={fileInputRef}
-                type='file'
-                accept={IMAGE_TYPES.join(',')}
-                multiple
-                className='hidden'
-                onChange={(e) => {
-                  handleAddFiles(e.target.files)
-                  e.target.value = ''
-                }}
               />
+              <div className='grid grid-cols-2 items-start gap-4'>
+                {(['price', 'originalPrice'] as const).map((name) => (
+                  <FormField
+                    key={name}
+                    control={form.control}
+                    name={name}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          {name === 'price' ? '售价（元）' : '原价（选填）'}
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder={name === 'price' ? '35' : '98'}
+                            inputMode='decimal'
+                            maxLength={11}
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                ))}
+              </div>
+              {original > 0 && (
+                <p
+                  role='status'
+                  className='-mt-2 text-sm leading-6 text-muted-foreground'
+                >
+                  {price > original ? (
+                    '售价高于原价，请确认金额。'
+                  ) : (
+                    <>
+                      按原价的四至六折估算约为{' '}
+                      {formatPrice(Math.round(original * 40) / 100)} –{' '}
+                      {formatPrice(Math.round(original * 60) / 100)}，仅供参考。
+                    </>
+                  )}
+                </p>
+              )}
+              <div className='grid items-start gap-4 sm:grid-cols-2'>
+                {options.map(({ name, label, values }) => (
+                  <FormField
+                    key={name}
+                    control={form.control}
+                    name={name}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{label}</FormLabel>
+                        <Select
+                          value={field.value}
+                          onValueChange={field.onChange}
+                          disabled={isSubmitting}
+                        >
+                          <FormControl>
+                            <SelectTrigger className='w-full'>
+                              <SelectValue placeholder={'选择' + label} />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {values.map((v) => (
+                              <SelectItem key={v.key} value={v.key}>
+                                {v.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {name === 'category' && categories.isError && (
+                          <button
+                            type='button'
+                            className='text-start text-sm text-destructive underline'
+                            onClick={() => categories.refetch()}
+                          >
+                            分类加载失败，点击重试
+                          </button>
+                        )}
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                ))}
+                <FormField
+                  control={form.control}
+                  name='location'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>面交位置（选填）</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder='例如，图书馆南门'
+                          maxLength={100}
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <p className='text-xs leading-5 text-muted-foreground'>
+                位置会公开展示，建议选择校园公共场所。请勿在照片和描述中留下联系方式。
+              </p>
+            </fieldset>
+            <div className='flex justify-end gap-3 border-t pt-5'>
+              <Button
+                type='button'
+                disabled={isSubmitting}
+                variant='outline'
+                onClick={() => {
+                  if (window.history.state?.__TSR_index > 0)
+                    window.history.back()
+                  else navigate({ to: item ? '/my/items' : '/' })
+                }}
+              >
+                取消
+              </Button>
+              <Button
+                type='submit'
+                className='min-w-32 max-sm:flex-1'
+                disabled={isSubmitting || categories.isLoading}
+              >
+                {isSubmitting ? (
+                  <Loader2 className='animate-spin' />
+                ) : (
+                  <Upload />
+                )}
+                {isSubmitting ? '保存中…' : item ? '保存修改' : '确认发布'}
+              </Button>
             </div>
-          </CardContent>
-        </Card>
-
-        <div className='flex justify-end gap-2'>
-          <Button
-            type='button'
-            variant='outline'
-            onClick={() => window.history.back()}
-            disabled={submitting}
-          >
-            取消
-          </Button>
-          <Button type='submit' disabled={submitting || restrictedCreate}>
-            {submitting ? <Loader2 className='animate-spin' /> : <Upload />}
-            {restrictedCreate
-              ? '账号受限，暂不可发布'
-              : isEdit
-                ? '保存修改'
-                : '发布'}
-          </Button>
-        </div>
-      </form>
-    </Form>
+          </form>
+        </Form>
+        <aside className='sticky top-24 hidden min-w-0 rounded-2xl border bg-card p-5 lg:block'>
+          <h2 className='mb-4 flex items-center gap-2 text-base font-semibold'>
+            <Eye className='size-4.5' />
+            集市预览
+          </h2>
+          {preview}
+        </aside>
+      </div>
+      {clearing && draftKey && (
+        <ConfirmDialog
+          open
+          onOpenChange={setClearing}
+          title='清空文字草稿？'
+          desc='已选的照片会保留，其余内容恢复到打开表单时的初始值。'
+          confirmText='清空文字'
+          destructive
+          handleConfirm={() => {
+            form.reset(initial)
+            setDraftStatus(saveDraft(draftKey) ? 'fresh' : 'failed')
+            setClearing(false)
+          }}
+        />
+      )}
+      {blocker.status === 'blocked' && (
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => !open && blocker.reset()}
+          title='离开当前页面？'
+          desc={
+            item || draftStatus === 'failed'
+              ? '尚未保存的改动会丢失。'
+              : '文字已暂存到当前标签页，已选的照片需要重新添加。'
+          }
+          cancelBtnText='继续编辑'
+          confirmText='离开'
+          destructive
+          handleConfirm={blocker.proceed}
+        />
+      )}
+    </Main>
   )
 }

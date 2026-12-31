@@ -69,12 +69,14 @@ describe('SearchProvider and CommandMenu', () => {
     await expect
       .element(getByPlaceholder(COMMAND_MENU_PLACEHOLDER))
       .toBeInTheDocument()
-    await expect.element(getByText('主题')).toBeInTheDocument()
+    await expect.element(getByText('主题', { exact: true })).toBeInTheDocument()
     await expect.element(getByText('浅色')).toBeInTheDocument()
     await expect.element(getByText('暖色')).toBeInTheDocument()
     await expect.element(getByText('深色')).toBeInTheDocument()
     await expect.element(getByText('跟随系统')).toBeInTheDocument()
-    await expect.element(getByText('市场')).toBeInTheDocument()
+    await expect
+      .element(screen.getByRole('option', { name: '逛集市' }))
+      .toBeInTheDocument()
   })
 
   it('does not show the dialog content when search is closed', async () => {

@@ -1,10 +1,10 @@
 export function SkipToMain() {
   return (
     <a
-      className={`fixed inset-s-44 z-999 -translate-y-52 bg-primary px-4 py-2 text-sm font-medium whitespace-nowrap text-primary-foreground opacity-95 shadow-sm transition hover:bg-primary/90 focus:translate-y-3 focus:transform focus-visible:ring-1 focus-visible:ring-ring`}
+      className='sr-only z-50 rounded-md bg-primary text-primary-foreground focus:not-sr-only focus:fixed focus:start-4 focus:top-3 focus:px-4 focus:py-2'
       href='#content'
     >
-      Skip to Main
+      跳到主要内容
     </a>
   )
 }

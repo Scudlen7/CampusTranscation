@@ -1,116 +1,101 @@
-import { useMemo, useState } from 'react'
-import { useNavigate } from '@tanstack/react-router'
-import { Heart, Store } from 'lucide-react'
+import { useEffect } from 'react'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
+import { Heart, PackageX, Store } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Header } from '@/components/layout/header'
+import { EmptyState } from '@/components/empty-state'
 import { Main } from '@/components/layout/main'
 import { ListPager } from '@/components/list-pager'
 import { LoadError } from '@/components/load-error'
-import {
-  useMyFavorites,
-  useMyFavoriteIds,
-  useToggleFavorite,
-} from '@/features/market/api'
+import { useMyFavorites, useToggleFavorite } from '@/features/market/api'
 import { ItemCard } from '@/features/market/components/item-card'
 
-const PAGE_SIZE = 12
-
 export function MyFavorites() {
-  const navigate = useNavigate()
-  const { data, isLoading, isError, refetch } = useMyFavorites()
-  const { data: favoriteIds } = useMyFavoriteIds()
-  const toggleFavorite = useToggleFavorite()
+  const navigate = useNavigate({ from: '/my/favorites' })
+  const { page = 1 } = useSearch({ from: '/_authenticated/my/favorites' })
+  const { data, isLoading, isError, refetch } = useMyFavorites(page)
+  const remove = useToggleFavorite()
 
-  const [page, setPage] = useState(1)
-
-  // 数据库已有唯一索引，这里再做一次按商品去重，兼容历史遗留数据
-  const allItems = useMemo(
-    () =>
-      (data?.items ?? [])
-        .map((fav) => fav.expand?.item)
-        .filter((item): item is NonNullable<typeof item> => !!item)
-        .filter(
-          (item, index, list) =>
-            list.findIndex((other) => other.id === item.id) === index
-        ),
-    [data]
-  )
-
-  const totalPages = Math.max(1, Math.ceil(allItems.length / PAGE_SIZE))
-  const safePage = Math.min(page, totalPages)
-  const items = allItems.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
-
-  function goToPage(next: number) {
-    setPage(next)
-    window.scrollTo({ top: 0 })
-  }
+  useEffect(() => {
+    if (data && page > Math.max(data.totalPages, 1)) {
+      navigate({
+        search: { page: data.totalPages || undefined },
+        replace: true,
+      })
+    }
+  }, [data, page, navigate])
 
   return (
-    <>
-      <Header fixed>
-        <span className='text-sm font-medium'>我的收藏</span>
-      </Header>
-
-      <Main>
-        <div className='mb-4'>
-          <h1 className='text-lg font-semibold'>我的收藏</h1>
-          <p className='text-sm text-muted-foreground'>
-            共 {allItems.length} 件 · 卖家重新上架或降价了你都能看到
-          </p>
-        </div>
-
-        {isLoading ? (
-          <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'>
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className='h-72 rounded-xl' />
-            ))}
-          </div>
-        ) : isError && !data ? (
-          <LoadError title='收藏加载失败' onRetry={() => refetch()} />
-        ) : allItems.length === 0 ? (
-          <Card className='border-dashed'>
-            <CardHeader className='items-center text-center'>
-              <Heart className='mx-auto mb-2 size-10 text-muted-foreground' />
-              <CardTitle className='text-base'>收藏夹还是空的</CardTitle>
-              <CardDescription>
-                在市场里看到心仪的商品，点❤️收藏起来慢慢挑
-              </CardDescription>
-            </CardHeader>
-            <CardContent className='flex justify-center'>
-              <Button variant='outline' onClick={() => navigate({ to: '/' })}>
-                <Store /> 去逛市场
-              </Button>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'>
-            {items.map((item) => (
-              <ItemCard
-                key={item.id}
-                item={item}
-                favorited={favoriteIds?.has(item.id)}
-                onToggleFavorite={(id, fav) =>
-                  toggleFavorite.mutate({ itemId: id, favorited: fav })
-                }
-              />
-            ))}
-          </div>
+    <Main pageTitle='我的收藏'>
+      <div className='mb-6 flex items-baseline gap-3'>
+        <h1 className='text-2xl font-bold tracking-tight sm:text-3xl'>
+          我的收藏
+        </h1>
+        {data && (
+          <span className='text-sm text-muted-foreground'>
+            {data.totalItems} 件
+          </span>
         )}
-
-        <ListPager
-          page={safePage}
-          totalPages={totalPages}
-          onPageChange={goToPage}
-        />
-      </Main>
-    </>
+      </div>
+      {isLoading ? (
+        <div className='item-grid'>
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className='aspect-[4/5] rounded-xl' />
+          ))}
+        </div>
+      ) : isError && !data ? (
+        <LoadError title='收藏加载失败' onRetry={() => refetch()} />
+      ) : !data?.totalItems ? (
+        <EmptyState
+          icon={Heart}
+          title='收藏夹还是空的'
+          description='在集市点一下商品图片上的爱心，就能在这里找到它。'
+        >
+          <Button asChild>
+            <Link to='/'>
+              <Store /> 去逛集市
+            </Link>
+          </Button>
+        </EmptyState>
+      ) : (
+        <>
+          <h2 className='sr-only'>已收藏的商品</h2>
+          <div className='item-grid'>
+            {data.items.map((fav, i) =>
+              fav.expand?.item ? (
+                <ItemCard
+                  key={fav.id}
+                  item={fav.expand.item}
+                  favoriteId={fav.id}
+                  priority={i < 4}
+                />
+              ) : (
+                <div
+                  key={fav.id}
+                  className='grid content-center justify-items-center gap-2 rounded-xl border border-dashed px-2 py-8 text-center text-sm text-muted-foreground'
+                >
+                  <PackageX className='size-6' /> 商品暂不可见
+                  <Button
+                    size='sm'
+                    variant='outline'
+                    disabled={remove.isPending}
+                    onClick={() =>
+                      remove.mutate({ itemId: fav.item, favoriteId: fav.id })
+                    }
+                  >
+                    移出收藏
+                  </Button>
+                </div>
+              )
+            )}
+          </div>
+          <ListPager
+            page={page}
+            totalPages={data.totalPages}
+            onPageChange={(next) => navigate({ search: { page: next } })}
+          />
+        </>
+      )}
+    </Main>
   )
 }

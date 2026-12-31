@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { Check, Moon, Sun, Sunrise } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { THEME_LABELS, useTheme, type Theme } from '@/context/theme-provider'
@@ -10,22 +9,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 
-const THEME_COLORS: Record<string, string> = {
-  light: '#ffffff',
-  warm: '#fdf9f3',
-  dark: '#020817',
-}
-
 export function ThemeSwitch() {
   const { theme, setTheme } = useTheme()
-
-  /* Update theme-color meta tag
-   * when theme is updated */
-  useEffect(() => {
-    const themeColor = THEME_COLORS[theme] ?? '#ffffff'
-    const metaThemeColor = document.querySelector("meta[name='theme-color']")
-    if (metaThemeColor) metaThemeColor.setAttribute('content', themeColor)
-  }, [theme])
 
   return (
     <DropdownMenu modal={false}>

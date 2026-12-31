@@ -1,8 +1,21 @@
-import PocketBase, { type SendOptions } from 'pocketbase'
+import PocketBase, { LocalAuthStore, type SendOptions } from 'pocketbase'
 
 const PB_URL = import.meta.env.VITE_POCKETBASE_URL || 'http://127.0.0.1:8090'
 
-export const pb = new PocketBase(PB_URL)
+const demo = import.meta.env.DEV && import.meta.env.VITE_CAMPUS_DEMO === '1'
+export const pb = new PocketBase(
+  PB_URL,
+  demo ? new LocalAuthStore('campus-demo-auth') : undefined
+)
+
+// Each demo restart creates new accounts, invalidating tokens from the previous database.
+if (demo) {
+  const instance = import.meta.env.VITE_CAMPUS_DEMO_ID
+  if (instance && localStorage.getItem('campus-demo-instance') !== instance) {
+    pb.authStore.clear()
+    localStorage.setItem('campus-demo-instance', instance)
+  }
+}
 pb.autoCancellation(false)
 pb.autoClearAuthStore(false)
 
@@ -199,12 +212,45 @@ type ListingProfile = Pick<
   UsersRecord,
   'id' | 'nickname' | 'avatar' | 'campus' | 'bio'
 >
-type TradeProfile = Pick<
-  UsersRecord,
-  'id' | 'nickname' | 'phone' | 'wechat'
-> & {
-  /** 钩子注入的展示名回退：没填昵称的同学用注册名 */
-  name?: string
+type TradeProfile = Pick<UsersRecord, 'id' | 'nickname'> &
+  Partial<Pick<UsersRecord, 'phone' | 'wechat'>>
+
+export const REPORT_KINDS = {
+  items: '商品',
+  wishes: '许愿',
+  item_comments: '留言',
+}
+export const REPORT_STATUS_LABELS = {
+  pending: '待核查',
+  hidden: '已隐藏',
+  dismissed: '已结案',
+}
+export interface ReportRecord {
+  id: string
+  kind: keyof typeof REPORT_KINDS
+  target: string
+  targetLabel: string
+  reason: string
+  status: keyof typeof REPORT_STATUS_LABELS
+  created: string
+  updated: string
+  subject?: {
+    id: string
+    collectionName: string
+    title: string
+    description: string
+    hidden: boolean
+    images: string[]
+    author: string
+  }
+}
+
+export interface TradeMessage {
+  id: string
+  order: string
+  sender: string
+  content: string
+  created: string
 }
 
 export type ExpandItemSeller = ItemsRecord & {
@@ -247,7 +293,11 @@ export function pbFileUrl(
   filename: string,
   opts?: { thumb?: string }
 ): string {
-  return pb.files.getURL(record, filename, { thumb: opts?.thumb })
+  const thumb = opts?.thumb
+  const useOriginal = thumb === '600x600f' && filename.startsWith('compact_')
+  return pb.files.getURL(record, filename, {
+    thumb: useOriginal ? undefined : thumb,
+  })
 }
 
 /** 可用于展示用户信息的宽松结构（兼容 authStore.record / AuthUser） */
@@ -276,6 +326,11 @@ export function userDisplayName(user: UserLike): string {
   return user.nickname || user.name || (user.email?.split('@')[0] ?? '同学')
 }
 
+export function meetingPlace(campus?: string, location?: string) {
+  if (campus && location?.startsWith(campus)) return location
+  return [campus, location].filter(Boolean).join(' · ')
+}
+
 /** 价格格式化：¥ + 千分位 */
 export function formatPrice(price: number): string {
   if (Number.isInteger(price)) {
@@ -287,6 +342,7 @@ export function formatPrice(price: number): string {
 /** 相对时间 */
 export function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime()
+  if (!Number.isFinite(diff)) return ''
   const minutes = Math.floor(diff / 60000)
   if (minutes < 1) return '刚刚'
   if (minutes < 60) return `${minutes}分钟前`
@@ -295,6 +351,6 @@ export function timeAgo(iso: string): string {
   const days = Math.floor(hours / 24)
   if (days < 30) return `${days}天前`
   const months = Math.floor(days / 30)
-  if (months < 12) return `${months}个月前`
+  if (days < 365) return `${Math.min(months, 11)}个月前`
   return `${Math.floor(months / 12)}年前`
 }

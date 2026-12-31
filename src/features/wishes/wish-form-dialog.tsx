@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2, Sparkles } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
+import { priceText } from '@/lib/listing'
 import { type ExpandWish } from '@/lib/pb'
 import { Button } from '@/components/ui/button'
 import {
@@ -38,15 +39,19 @@ import { useSaveWish } from './api'
 const wishSchema = z.object({
   title: z
     .string()
+    .trim()
     .min(2, '请写下你想要的物品（至少 2 个字）')
     .max(60, '最多 60 个字'),
-  description: z.string().max(500, '最多 500 个字'),
+  description: z.string().trim().max(500, '最多 500 个字'),
   category: z.string().optional(),
   budgetMax: z
     .string()
-    .refine(
-      (v) => !v || (Number.isFinite(Number(v)) && Number(v) >= 0),
-      '请输入有效金额'
+    .trim()
+    .pipe(
+      z.union([
+        z.literal(''),
+        priceText.refine((v) => Number(v) > 0, '预算请填正数，留空表示不限'),
+      ])
     ),
 })
 
@@ -59,6 +64,8 @@ type WishFormDialogProps = {
   wish?: ExpandWish | null
   /** 新建时的预填标题（例如从市场搜索词带入） */
   initialTitle?: string
+  initialCategory?: string
+  initialBudget?: string
 }
 
 export function WishFormDialog({
@@ -66,6 +73,8 @@ export function WishFormDialog({
   onOpenChange,
   wish,
   initialTitle,
+  initialCategory,
+  initialBudget,
 }: WishFormDialogProps) {
   const user = useAuthStore((s) => s.auth.user)
   const { data: categories } = useCategories()
@@ -84,10 +93,14 @@ export function WishFormDialog({
     form.reset({
       title: wish?.title ?? initialTitle ?? '',
       description: wish?.description ?? '',
-      category: wish?.category ?? '',
-      budgetMax: wish?.budgetMax ? String(wish.budgetMax) : '',
+      category: wish?.category ?? initialCategory ?? '',
+      budgetMax: wish
+        ? wish.budgetMax
+          ? String(wish.budgetMax)
+          : ''
+        : (initialBudget ?? ''),
     })
-  }, [open, wish, initialTitle, form])
+  }, [open, wish, initialTitle, initialCategory, initialBudget, form])
 
   async function onSubmit(values: WishFormValues) {
     try {
@@ -99,20 +112,26 @@ export function WishFormDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='sm:max-w-lg'>
-        <DialogHeader>
+    <Dialog
+      open={open}
+      onOpenChange={(value) => {
+        if (!saveWish.isPending) onOpenChange(value)
+      }}
+    >
+      <DialogContent className='max-h-[90dvh] overflow-y-auto rounded-2xl bg-card p-4 sm:max-w-lg sm:p-6'>
+        <DialogHeader className='text-start'>
           <DialogTitle className='flex items-center gap-2'>
             <Sparkles className='size-4 text-primary' />
             {isEdit ? '编辑许愿' : '我许个愿'}
           </DialogTitle>
-          <DialogDescription>
-            写下想要的物品，卖家发布相关商品时会第一时间提醒你
-          </DialogDescription>
+          <DialogDescription>内容公开，请勿留电话或微信。</DialogDescription>
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className='grid gap-4'>
+          <form
+            onSubmit={form.handleSubmit(onSubmit)}
+            className='grid gap-3 sm:gap-4'
+          >
             <FormField
               control={form.control}
               name='title'
@@ -121,13 +140,13 @@ export function WishFormDialog({
                   <FormLabel>想要什么</FormLabel>
                   <FormControl>
                     <Input
-                      placeholder='例如：考研数学复习全书、二手吉他、台灯'
+                      placeholder='例如，考研数学复习全书'
                       maxLength={60}
                       {...field}
                     />
                   </FormControl>
                   <FormDescription>
-                    写清楚物品名称，关键词越准确越容易被匹配到
+                    写清名称和型号，更容易匹配。
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -161,7 +180,9 @@ export function WishFormDialog({
                   <FormItem>
                     <FormLabel>分类（选填）</FormLabel>
                     <Select
-                      onValueChange={field.onChange}
+                      onValueChange={(value) =>
+                        field.onChange(value === '__none__' ? '' : value)
+                      }
                       value={field.value || '__none__'}
                     >
                       <FormControl>
@@ -189,7 +210,11 @@ export function WishFormDialog({
                   <FormItem>
                     <FormLabel>预算上限（¥，选填）</FormLabel>
                     <FormControl>
-                      <Input placeholder='50' inputMode='decimal' {...field} />
+                      <Input
+                        placeholder='不限'
+                        inputMode='decimal'
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -197,7 +222,7 @@ export function WishFormDialog({
               />
             </div>
 
-            <DialogFooter>
+            <DialogFooter className='grid grid-cols-2 sm:flex'>
               <Button
                 type='button'
                 variant='outline'

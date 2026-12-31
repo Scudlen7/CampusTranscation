@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useNavigate } from '@tanstack/react-router'
 import { Loader2, LogIn } from 'lucide-react'
+import { ClientResponseError } from 'pocketbase'
 import { toast } from 'sonner'
 import { pb } from '@/lib/pb'
 import { cn } from '@/lib/utils'
@@ -47,21 +48,22 @@ export function UserAuthForm({
   })
 
   async function onSubmit(data: z.infer<typeof formSchema>) {
+    if (isLoading) return
     setIsLoading(true)
     try {
       const authData = await pb
         .collection('users')
         .authWithPassword(data.email, data.password)
 
-      toast.success(
-        `欢迎回来，${authData.record.nickname || authData.record.name || data.email}！`
-      )
-
       const targetPath =
         authData.record.isAdmin === true ? '/admin' : redirectTo || '/'
-      navigate({ to: targetPath, replace: true })
-    } catch {
-      toast.error('邮箱或密码错误，请重试')
+      await navigate({ href: targetPath, replace: true })
+    } catch (error) {
+      toast.error(
+        error instanceof ClientResponseError && error.status === 400
+          ? '邮箱或密码错误，请重试'
+          : '暂时无法连接集市，请检查网络或本地服务'
+      )
     } finally {
       setIsLoading(false)
     }
@@ -81,7 +83,12 @@ export function UserAuthForm({
             <FormItem>
               <FormLabel>邮箱</FormLabel>
               <FormControl>
-                <Input placeholder='name@campus.test' {...field} />
+                <Input
+                  inputMode='email'
+                  autoComplete='username'
+                  placeholder='name@campus.test'
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -94,7 +101,11 @@ export function UserAuthForm({
             <FormItem className='relative'>
               <FormLabel>密码</FormLabel>
               <FormControl>
-                <PasswordInput placeholder='请输入密码' {...field} />
+                <PasswordInput
+                  autoComplete='current-password'
+                  placeholder='请输入密码'
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -104,6 +115,35 @@ export function UserAuthForm({
           {isLoading ? <Loader2 className='animate-spin' /> : <LogIn />}
           登录
         </Button>
+        {import.meta.env.DEV && import.meta.env.VITE_CAMPUS_DEMO === '1' && (
+          <fieldset className='grid grid-cols-3 gap-1.5 border-t pt-4'>
+            <legend className='mx-auto px-3 text-sm text-muted-foreground'>
+              本地演示 · 重启后重置
+            </legend>
+            {(['买家', '卖家', '管理'] as const).map((role) => (
+              <Button
+                key={role}
+                type='button'
+                variant='secondary'
+                className='px-1 text-[13px]'
+                disabled={isLoading}
+                onClick={() =>
+                  onSubmit({
+                    email:
+                      role === '买家'
+                        ? 'demo@campus.test'
+                        : role === '卖家'
+                          ? 'xiaoyu@campus.test'
+                          : 'admin@campus.test',
+                    password: 'Test123456!',
+                  })
+                }
+              >
+                {role}体验
+              </Button>
+            ))}
+          </fieldset>
+        )}
       </form>
     </Form>
   )

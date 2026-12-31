@@ -6,7 +6,7 @@ export function SignIn() {
   const { redirect } = useSearch({ from: '/(auth)/sign-in' })
 
   return (
-    <AuthLayout mode='sign-in'>
+    <AuthLayout mode='sign-in' redirectTo={redirect}>
       <UserAuthForm redirectTo={redirect} />
     </AuthLayout>
   )

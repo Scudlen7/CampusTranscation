@@ -2,7 +2,9 @@
  * 端到端业务流程验证：模拟前端对 PocketBase 的所有关键调用
  * 用法: node --env-file-if-exists=.env.local server/scripts/e2e-check.mjs
  */
-const BASE = 'http://127.0.0.1:8090'
+const BASE = process.env.PB_URL || 'http://127.0.0.1:8090'
+if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(BASE))
+  throw new Error('端到端检查仅可连接本机 PocketBase')
 const DEMO_EMAIL = process.env.PB_DEMO_EMAIL || 'demo@campus.test'
 const SELLER_EMAIL = process.env.PB_SELLER_EMAIL || 'xiaoyu@campus.test'
 const TEST_PASSWORD = 'Test123456!'

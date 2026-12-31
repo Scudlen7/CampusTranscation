@@ -5,7 +5,7 @@ export function SettingsProfile() {
   return (
     <ContentSection
       title='个人资料'
-      desc='其他同学在集市里看到的就是这些信息。'
+      desc='昵称、头像与校区用于展示。电话和微信仅在卖家接受意向后向交易对方显示，交易结束后隐藏。'
     >
       <ProfileForm />
     </ContentSection>

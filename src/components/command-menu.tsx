@@ -17,10 +17,8 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandSeparator,
 } from '@/components/ui/command'
 import { adminSidebarData, sidebarData } from './layout/data/sidebar-data'
-import { ScrollArea } from './ui/scroll-area'
 
 export function CommandMenu({ isAdmin }: { isAdmin: boolean }) {
   const navigate = useNavigate()
@@ -39,63 +37,60 @@ export function CommandMenu({ isAdmin }: { isAdmin: boolean }) {
   return (
     <CommandDialog modal open={open} onOpenChange={setOpen}>
       <CommandInput placeholder='输入命令或搜索功能…' />
-      <CommandList>
-        <ScrollArea type='hover' className='h-72 pe-1'>
-          <CommandEmpty>没有匹配的结果</CommandEmpty>
-          {navGroups.map((group) => (
-            <CommandGroup key={group.title} heading={group.title}>
-              {group.items.map((navItem, i) => {
-                if (navItem.url)
-                  return (
-                    <CommandItem
-                      key={`${navItem.url}-${i}`}
-                      value={navItem.title}
-                      onSelect={() => {
-                        runCommand(() => navigate({ to: navItem.url }))
-                      }}
-                    >
-                      <div className='flex size-4 items-center justify-center'>
-                        <ArrowRight className='size-2 text-muted-foreground/80' />
-                      </div>
-                      {navItem.title}
-                    </CommandItem>
-                  )
-
-                return navItem.items?.map((subItem, i) => (
+      <CommandList tabIndex={0} className='max-h-[min(60dvh,22rem)]'>
+        <CommandEmpty>没有匹配的结果</CommandEmpty>
+        {navGroups.map((group) => (
+          <CommandGroup key={group.title} heading={group.title}>
+            {group.items.map((navItem, i) => {
+              if (navItem.url)
+                return (
                   <CommandItem
-                    key={`${navItem.title}-${subItem.url}-${i}`}
-                    value={`${navItem.title}-${subItem.url}`}
+                    key={`${navItem.url}-${i}`}
+                    value={navItem.title}
                     onSelect={() => {
-                      runCommand(() => navigate({ to: subItem.url }))
+                      runCommand(() => navigate({ to: navItem.url }))
                     }}
                   >
                     <div className='flex size-4 items-center justify-center'>
                       <ArrowRight className='size-2 text-muted-foreground/80' />
                     </div>
-                    {navItem.title} <ChevronRight /> {subItem.title}
+                    {navItem.title}
                   </CommandItem>
-                ))
-              })}
-            </CommandGroup>
-          ))}
-          <CommandSeparator />
-          <CommandGroup heading='主题'>
-            <CommandItem onSelect={() => runCommand(() => setTheme('light'))}>
-              <Sun /> <span>浅色</span>
-            </CommandItem>
-            <CommandItem onSelect={() => runCommand(() => setTheme('warm'))}>
-              <Sunset /> <span>暖色</span>
-            </CommandItem>
-            <CommandItem onSelect={() => runCommand(() => setTheme('dark'))}>
-              <Moon className='scale-90' />
-              <span>深色</span>
-            </CommandItem>
-            <CommandItem onSelect={() => runCommand(() => setTheme('system'))}>
-              <Laptop />
-              <span>跟随系统</span>
-            </CommandItem>
+                )
+
+              return navItem.items?.map((subItem, i) => (
+                <CommandItem
+                  key={`${navItem.title}-${subItem.url}-${i}`}
+                  value={`${navItem.title}-${subItem.title}-${subItem.url}`}
+                  onSelect={() => {
+                    runCommand(() => navigate({ to: subItem.url }))
+                  }}
+                >
+                  <div className='flex size-4 items-center justify-center'>
+                    <ArrowRight className='size-2 text-muted-foreground/80' />
+                  </div>
+                  {navItem.title} <ChevronRight /> {subItem.title}
+                </CommandItem>
+              ))
+            })}
           </CommandGroup>
-        </ScrollArea>
+        ))}
+        <CommandGroup heading='主题' className='border-t'>
+          <CommandItem onSelect={() => runCommand(() => setTheme('light'))}>
+            <Sun /> <span>浅色</span>
+          </CommandItem>
+          <CommandItem onSelect={() => runCommand(() => setTheme('warm'))}>
+            <Sunset /> <span>暖色</span>
+          </CommandItem>
+          <CommandItem onSelect={() => runCommand(() => setTheme('dark'))}>
+            <Moon className='scale-90' />
+            <span>深色</span>
+          </CommandItem>
+          <CommandItem onSelect={() => runCommand(() => setTheme('system'))}>
+            <Laptop />
+            <span>跟随系统</span>
+          </CommandItem>
+        </CommandGroup>
       </CommandList>
     </CommandDialog>
   )

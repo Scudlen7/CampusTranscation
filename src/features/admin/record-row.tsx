@@ -3,6 +3,8 @@ import {
   ITEM_STATUS_LABELS,
   ORDER_STATUS_LABELS,
   pbFileUrl,
+  REPORT_KINDS,
+  REPORT_STATUS_LABELS,
   userDisplayName,
   WISH_STATUS_LABELS,
 } from '@/lib/pb'
@@ -20,6 +22,8 @@ const targetLabels = {
   items: '商品',
   wishes: '许愿',
   orders: '交易意向',
+  item_comments: '留言',
+  reports: '举报',
 }
 
 export function RecordRow({
@@ -36,7 +40,69 @@ export function RecordRow({
   let summary: React.ReactNode
   let detail: React.ReactNode
 
-  if ('marketRestricted' in record) {
+  if ('targetLabel' in record && 'status' in record) {
+    title = record.targetLabel
+    status = REPORT_STATUS_LABELS[record.status]
+    const { subject } = record
+    if (record.status === 'pending' && subject) action = 'hide'
+    summary = (
+      <>
+        <span>{REPORT_KINDS[record.kind]}</span>
+        <span className='text-sm text-foreground'>
+          举报原因 · {record.reason}
+        </span>
+      </>
+    )
+    detail = (
+      <div className='space-y-2'>
+        <p>
+          举报编号 {record.id} · 内容 ID {record.target}
+        </p>
+        {subject ? (
+          <>
+            <p>
+              当前内容 · {subject.title}
+              {subject.hidden && '（已隐藏）'}
+            </p>
+            <p>发布者 ID {subject.author}</p>
+            <p className='whitespace-pre-wrap'>{subject.description}</p>
+            {subject.images?.length > 0 && (
+              <div className='flex flex-wrap gap-2'>
+                {subject.images.map((image, i) => (
+                  <a
+                    key={image}
+                    href={pbFileUrl(subject, image)}
+                    target='_blank'
+                    rel='noreferrer'
+                  >
+                    <img
+                      src={pbFileUrl(subject, image, { thumb: '150x150' })}
+                      loading='lazy'
+                      className='size-20 rounded-md object-cover'
+                      alt={'商品图片 ' + (i + 1)}
+                    />
+                  </a>
+                ))}
+              </div>
+            )}
+          </>
+        ) : (
+          <p>原内容已删除</p>
+        )}
+      </div>
+    )
+  } else if ('content' in record) {
+    title = record.content
+    flagged = record.moderationHidden
+    status = flagged ? '已隐藏' : '公开'
+    action = flagged ? 'restore' : 'hide'
+    summary = <span>{userDisplayName(record.userProfile)}</span>
+    detail = (
+      <p>
+        商品 ID {record.item} · 留言 ID {record.id} · 发布者 ID {record.user}
+      </p>
+    )
+  } else if ('marketRestricted' in record) {
     title = userDisplayName(record)
     flagged = record.marketRestricted
     status = record.isAdmin ? '管理员' : flagged ? '已限制' : '正常'
@@ -150,7 +216,7 @@ export function RecordRow({
   }
 
   return (
-    <li className='grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start'>
+    <li className='grid gap-3 py-4 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start'>
       <div className='min-w-0 space-y-2'>
         <div className='flex flex-wrap items-center gap-2'>
           <h2 className='font-medium wrap-anywhere'>{title}</h2>
@@ -163,9 +229,11 @@ export function RecordRow({
           >
             {status}
           </Badge>
-          {flagged && 'moderationHidden' in record && (
-            <Badge variant='destructive'>已隐藏</Badge>
-          )}
+          {flagged &&
+            'moderationHidden' in record &&
+            !('content' in record) && (
+              <Badge variant='destructive'>已隐藏</Badge>
+            )}
         </div>
         <div className='flex flex-wrap gap-x-3 gap-y-1 text-xs wrap-anywhere text-muted-foreground'>
           {summary}
@@ -176,17 +244,30 @@ export function RecordRow({
           <div className='mt-2 space-y-1'>{detail}</div>
         </details>
       </div>
-      {action && (
-        <Button
-          size='sm'
-          variant='outline'
-          className='justify-self-start'
-          aria-label={actionLabels[action] + ' ' + title}
-          onClick={() => onAction(action, title)}
-        >
-          {actionLabels[action]}
-        </Button>
-      )}
+      <div className='flex flex-wrap items-center gap-2'>
+        {'targetLabel' in record &&
+          'status' in record &&
+          record.status === 'pending' && (
+            <Button
+              size='sm'
+              variant='outline'
+              onClick={() => onAction('dismiss', title)}
+            >
+              结束核查
+            </Button>
+          )}
+        {action && (
+          <Button
+            size='sm'
+            variant='outline'
+            className='justify-self-start'
+            aria-label={actionLabels[action] + ' ' + title}
+            onClick={() => onAction(action, title)}
+          >
+            {actionLabels[action]}
+          </Button>
+        )}
+      </div>
     </li>
   )
 }

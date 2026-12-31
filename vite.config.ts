@@ -16,6 +16,25 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  server: {
+    watch: { ignored: ['**/.preview/**', '**/.impeccable/**'] },
+  },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'react',
+              test: /node_modules[\\/](react(?:-dom)?|scheduler)[\\/]/,
+            },
+            { name: 'packages', test: /node_modules/, minShareCount: 4 },
+            { name: 'common', minShareCount: 4 },
+          ],
+        },
+      },
+    },
+  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
