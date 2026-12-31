@@ -25,12 +25,15 @@ routerAdd(
   (e) => {
     const kind = e.request.pathValue('kind')
     const { action, reason } = e.requestInfo().body
-    const content = kind === 'items' || kind === 'wishes'
-    const validAction = content
-      ? action === 'hide' || action === 'restore'
-      : kind === 'users'
-        ? action === 'restrict' || action === 'unrestrict'
-        : kind === 'orders' && action === 'cancel'
+    const content = ['items', 'wishes', 'item_comments'].includes(kind)
+    const validAction =
+      kind === 'reports'
+        ? action === 'hide' || action === 'dismiss'
+        : content
+          ? action === 'hide' || action === 'restore'
+          : kind === 'users'
+            ? action === 'restrict' || action === 'unrestrict'
+            : kind === 'orders' && action === 'cancel'
     if (!validAction) throw e.badRequestError('请选择有效的处置操作')
     if (
       typeof reason !== 'string' ||
@@ -45,8 +48,42 @@ routerAdd(
         id: e.request.pathValue('id'),
       })[0]
       if (!record) throw e.notFoundError()
-      let label = record.getString('title')
-      if (kind === 'orders') {
+      let label = record.getString(
+        kind === 'item_comments' ? 'content' : 'title'
+      )
+      if (kind === 'reports') {
+        if (record.getString('status') !== 'pending')
+          throw e.badRequestError('这条举报已经处理过了')
+        const subjectKind = record.getString('kind')
+        const target = record.getString('target')
+        label = record.getString('targetLabel')
+        if (action === 'hide') {
+          const subject = tx.findRecordsByFilter(
+            subjectKind,
+            'id = {:target}',
+            '',
+            1,
+            0,
+            { target }
+          )[0]
+          if (!subject) throw e.badRequestError('内容已删除，请选择结束核查')
+          subject.set('moderationHidden', true)
+          tx.save(subject)
+          const related = tx.findRecordsByFilter(
+            'reports',
+            "kind = {:kind} && target = {:target} && status = 'pending' && id != {:id}",
+            '',
+            0,
+            0,
+            { kind: subjectKind, target, id: record.id }
+          )
+          for (const other of related) {
+            other.set('status', 'hidden')
+            tx.save(other)
+          }
+        }
+        record.set('status', action === 'hide' ? 'hidden' : 'dismissed')
+      } else if (kind === 'orders') {
         const status = record.getString('status')
         if (status === 'cancelled') return
         if (status !== 'pending' && status !== 'accepted')

@@ -3,7 +3,11 @@
  * 用法: node --env-file-if-exists=.env.local server/scripts/seed.mjs
  * 前置: pnpm dev 已启动 PocketBase (127.0.0.1:8090)
  */
-const BASE = 'http://127.0.0.1:8090'
+import { readFileSync } from 'node:fs'
+
+const BASE = process.env.PB_URL || 'http://127.0.0.1:8090'
+if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(BASE))
+  throw new Error('演示数据仅可写入本机的 PocketBase')
 const { PB_SUPERUSER_EMAIL, PB_SUPERUSER_PASSWORD } = process.env
 const DEMO_EMAIL = process.env.PB_DEMO_EMAIL || 'demo@campus.test'
 const SELLER_EMAIL = process.env.PB_SELLER_EMAIL || 'xiaoyu@campus.test'
@@ -48,28 +52,20 @@ async function findRecord(collection, fields) {
   return items[0]
 }
 
-async function fetchImage(seed, w = 640, h = 480) {
-  try {
-    const res = await fetch(`https://picsum.photos/seed/${seed}/${w}/${h}`, {
-      redirect: 'follow',
-      signal: AbortSignal.timeout(5000),
-    })
-    if (!res.ok) return null
-    const buf = await res.arrayBuffer()
-    if (buf.byteLength < 1000) return null
-    return new Blob([buf], { type: 'image/jpeg' })
-  } catch {
-    return null
-  }
-}
-
 function imageFormData(fields, images) {
   const fd = new FormData()
   for (const [k, v] of Object.entries(fields)) {
     if (v !== undefined && v !== null) fd.append(k, String(v))
   }
-  images.forEach((blob, i) => {
-    if (blob) fd.append('images', blob, `img${i}.jpg`)
+  images.forEach((image) => {
+    const bytes = readFileSync(
+      new URL(`../fixtures/${image}.webp`, import.meta.url)
+    )
+    fd.append(
+      'images',
+      new Blob([bytes], { type: 'image/webp' }),
+      `${image}.webp`
+    )
   })
   return fd
 }
@@ -172,7 +168,7 @@ async function main() {
     [DEMO_EMAIL]: process.env.PB_DEMO_PASSWORD,
     [SELLER_EMAIL]: process.env.PB_SELLER_PASSWORD,
   }
-  for (const [index, u] of userDefs.entries()) {
+  for (const u of userDefs) {
     let rec = await findRecord('users', { email: u.email })
     if (!rec) {
       const password = passwords[u.email] || TEST_USER_PASS
@@ -185,15 +181,6 @@ async function main() {
           verified: true,
         },
       })
-      const avatar = await fetchImage(`campus-avatar-${index}`, 200, 200)
-      if (avatar) {
-        const fd = new FormData()
-        fd.append('avatar', avatar, 'avatar.jpg')
-        await api(`/api/collections/users/records/${rec.id}`, {
-          method: 'PATCH',
-          formData: fd,
-        })
-      }
     }
     users[u.email] = rec.id
   }
@@ -211,7 +198,7 @@ async function main() {
       category: 'books',
       seller: SELLER_EMAIL,
       location: '中北5舍',
-      images: 2,
+      images: ['math'],
     },
     {
       title: 'Kindle Paperwhite 4 8G 墨水屏阅读器',
@@ -223,7 +210,7 @@ async function main() {
       category: 'electronics',
       seller: SELLER_EMAIL,
       location: '中北5舍',
-      images: 3,
+      images: ['reader', 'reader-back'],
     },
     {
       title: '小米米家台灯 Pro',
@@ -234,7 +221,7 @@ async function main() {
       category: 'daily',
       seller: SELLER_EMAIL,
       location: '中北5舍',
-      images: 1,
+      images: ['lamp', 'lamp-base'],
     },
     {
       title: 'C语言程序设计（第五版）谭浩强',
@@ -245,7 +232,7 @@ async function main() {
       category: 'books',
       seller: 'chen@campus.test',
       location: '剑川路学生公寓15号楼',
-      images: 1,
+      images: ['code'],
     },
     {
       title: '罗技 G102 游戏鼠标',
@@ -256,18 +243,18 @@ async function main() {
       category: 'electronics',
       seller: 'chen@campus.test',
       location: '剑川路学生公寓15号楼',
-      images: 2,
+      images: ['mouse'],
     },
     {
       title: 'iPad 2021 第九代 64G WiFi版',
-      description: '上课记笔记用的，屏幕贴膜至今无划痕，边框有细微磕碰（图3）。含笔尖膜和清水套。电池健康度89%。',
+      description: '上课记笔记用的，屏幕贴膜至今无划痕，边框有细微磕碰。含笔尖膜和清水套。电池健康度89%。',
       price: 1350,
       originalPrice: 2499,
       condition: '轻微使用痕迹',
       category: 'electronics',
       seller: 'chen@campus.test',
       location: '剑川路学生公寓15号楼',
-      images: 3,
+      images: ['tablet', 'tablet-back'],
     },
     {
       title: '英语专业八级真题套卷（近10年）',
@@ -278,18 +265,18 @@ async function main() {
       category: 'books',
       seller: 'lihua@campus.test',
       location: '滴水湖校区研究生公寓',
-      images: 1,
+      images: ['tem'],
     },
     {
-      title: '四六级真题试卷（含23年12月卷）全新未拆',
-      description: '买多了两套，全新塑封未拆，25年12月考试可用。拍下自取或放宿管处。',
+      title: '大学英语四级真题套卷 全新未拆',
+      description: '买多了两套，全新塑封未拆。拍下自取或放宿管处。',
       price: 18,
       originalPrice: 42,
       condition: '全新',
       category: 'books',
       seller: 'lihua@campus.test',
       location: '滴水湖校区研究生公寓',
-      images: 2,
+      images: ['cet'],
     },
     {
       title: '尤尼克斯羽毛球拍 天斧88D Pro 4U',
@@ -300,7 +287,7 @@ async function main() {
       category: 'sports',
       seller: 'zhang@campus.test',
       location: '普陀校区体育馆旁',
-      images: 2,
+      images: ['racket'],
     },
     {
       title: '可调节哑铃一对 20kg',
@@ -311,7 +298,7 @@ async function main() {
       category: 'sports',
       seller: 'zhang@campus.test',
       location: '中北18舍',
-      images: 1,
+      images: ['weights'],
     },
     {
       title: '瑜伽垫 TPE加厚防滑',
@@ -322,10 +309,10 @@ async function main() {
       category: 'sports',
       seller: 'zhang@campus.test',
       location: '中北18舍',
-      images: 1,
+      images: ['mat'],
     },
     {
-      title: '北面羽绒服 男款黑色 L码',
+      title: '黑色短款羽绒服 L 码',
       description: '去年冬天买的，洗过一次收纳很好，无破损无起球。身高175-180合适。',
       price: 380,
       originalPrice: 1280,
@@ -333,7 +320,7 @@ async function main() {
       category: 'fashion',
       seller: SELLER_EMAIL,
       location: '中北5舍',
-      images: 2,
+      images: ['coat'],
     },
     {
       title: '雅马哈 F310 民谣吉他 + 琴包变调夹',
@@ -344,7 +331,7 @@ async function main() {
       category: 'music-art',
       seller: 'lihua@campus.test',
       location: '滴水湖校区研究生公寓',
-      images: 3,
+      images: ['guitar', 'guitar-detail'],
     },
     {
       title: '英雄钢笔 礼盒装 1001',
@@ -355,7 +342,7 @@ async function main() {
       category: 'music-art',
       seller: SELLER_EMAIL,
       location: '中北5舍',
-      images: 1,
+      images: ['pen'],
     },
     {
       title: '宿舍小冰箱 10L 迷你静音',
@@ -366,10 +353,10 @@ async function main() {
       category: 'daily',
       seller: SELLER_EMAIL,
       location: '中北5舍',
-      images: 2,
+      images: ['fridge', 'fridge-open'],
     },
     {
-      title: '欧莱雅男士洗面奶 全新100ml',
+      title: '男士洗面奶 全新 150ml',
       description: '囤多了，全新未拆封，日期到2028年。低价转。',
       price: 25,
       originalPrice: 59,
@@ -377,7 +364,7 @@ async function main() {
       category: 'beauty',
       seller: 'chen@campus.test',
       location: '剑川路学生公寓15号楼',
-      images: 1,
+      images: ['cleanser'],
     },
     {
       title: '捷安特 ATX610 山地自行车 26寸',
@@ -388,10 +375,10 @@ async function main() {
       category: 'others',
       seller: 'zhang@campus.test',
       location: '中山北路3663号校门车棚',
-      images: 2,
+      images: ['bike', 'bike-detail'],
     },
     {
-      title: '宿舍落地衣架 三杆加固款',
+      title: '宿舍落地衣架 双杆加固款',
       description: '搬家出。承重好不晃，已拆好方便搬运。闵行校区剑川路公寓面交。',
       price: 35,
       originalPrice: 89,
@@ -399,10 +386,10 @@ async function main() {
       category: 'daily',
       seller: 'chen@campus.test',
       location: '剑川路学生公寓15号楼',
-      images: 1,
+      images: ['rack'],
     },
     {
-      title: '舒尔蓝牙耳机 拆封试听一次',
+      title: '雾蓝色真无线蓝牙耳机',
       description: '双十一凑单买的，试听一次不合适耳型，全新成色。发票还在。',
       price: 210,
       originalPrice: 349,
@@ -410,20 +397,15 @@ async function main() {
       category: 'electronics',
       seller: 'lihua@campus.test',
       location: '滴水湖校区研究生公寓',
-      images: 1,
+      images: ['earbuds'],
     },
   ]
 
   const createdItems = []
-  for (const [index, def] of itemDefs.entries()) {
+  for (const def of itemDefs) {
     const seller = users[def.seller]
     let record = await findRecord('items', { title: def.title, seller })
     if (!record) {
-      const images = await Promise.all(
-        Array.from({ length: def.images }, (_, image) =>
-          fetchImage(`item-${index + 1}-${image}`)
-        )
-      )
       record = await api('/api/collections/items/records', {
         method: 'POST',
         formData: imageFormData(
@@ -437,9 +419,9 @@ async function main() {
             seller,
             location: def.location,
             status: 'on_sale',
-            views: Math.floor(Math.random() * 300) + 12,
+            views: 0,
           },
-          images
+          def.images
         ),
       })
       process.stdout.write(`   + ${def.title}\n`)
@@ -449,6 +431,25 @@ async function main() {
 
   // ---------- 收藏 & 订单（演示数据） ----------
   const buyer = users[DEMO_EMAIL]
+  if (process.argv.includes('--demo')) {
+    const example = createdItems.find((item) => item.title.includes('吉他'))
+    if (
+      example &&
+      !(await findRecord('reports', { kind: 'items', target: example.id }))
+    ) {
+      await api('/api/collections/reports/records', {
+        method: 'POST',
+        body: {
+          kind: 'items',
+          target: example.id,
+          reporter: buyer,
+          targetLabel: example.title,
+          status: 'pending',
+          reason: '图中的型号和描述似乎不一致，请协助核实。',
+        },
+      })
+    }
+  }
   const otherItems = createdItems.filter((item) => item.seller !== buyer)
   console.log('>> 创建演示收藏与订单...')
   for (const item of otherItems.slice(0, 3)) {
@@ -495,7 +496,7 @@ async function main() {
       title: 'Kindle 电子书阅读器',
       description: 'Paperwhite 系列都行，屏幕无划痕即可',
       category: 'electronics',
-      budgetMax: 300,
+      budgetMax: 350,
       matchItemKeyword: 'Kindle',
     },
     {
@@ -520,7 +521,6 @@ async function main() {
       budgetMax: 25,
     },
   ]
-  const createdWishes = []
   for (const def of wishDefs) {
     const userId = users[def.email]
     const payload = {
@@ -538,7 +538,6 @@ async function main() {
       })
       process.stdout.write(`   + 许愿 ${def.title}\n`)
     }
-    createdWishes.push(record)
 
     // 演示提醒：为该许愿匹配一件在售商品
     if (!def.matchItemKeyword) continue
@@ -553,12 +552,13 @@ async function main() {
     })
     const { items: matched } = await api(`/api/collections/items/records?${query}`)
     const item = matched[0]
-    if (!item) continue
+    if (!item || (record.budgetMax && item.price > record.budgetMax)) continue
     await api('/api/collections/notifications/records', {
       method: 'POST',
       body: {
         user: userId,
         wish: record.id,
+        type: 'wish_match',
         item: item.id,
         message: `有卖家发布了与你许愿「${record.title}」相关的商品：${item.title}（¥${item.price}），快去看看吧`,
         read: false,
@@ -568,7 +568,7 @@ async function main() {
 
   console.log('\n✅ Seed 完成!')
   console.log(
-    `   用户 ${Object.keys(users).length} 个, 商品 ${createdItems.length} 件, 许愿 ${createdWishes.length} 条`
+    `   用户 ${Object.keys(users).length} 个, 商品 ${createdItems.length} 件, 许愿 ${wishDefs.length} 条`
   )
 }
 

@@ -3,17 +3,16 @@
 // ---------------------------------------------------------------------------
 // 心仪许愿栏 & 通知
 //
-// 注意：PocketBase 会把每个钩子回调序列化到独立的隔离上下文中执行，
-// 回调里拿不到在它外面声明的变量/函数（顶层声明、globalThis、闭包都不行，
-// 会报 ReferenceError），详见官方文档「Handlers scope」一节。
-// 因此匹配逻辑全部写在回调内部，保持自包含。
 // ---------------------------------------------------------------------------
 
 // 匹配在商品落库之后执行；任何异常都不能影响卖家发布商品，只记录日志
 onRecordAfterCreateSuccess((e) => {
   e.next()
   const item = e.record
-  if (item.getBool('moderationHidden') || item.getString('status') !== 'on_sale')
+  if (
+    item.getBool('moderationHidden') ||
+    item.getString('status') !== 'on_sale'
+  )
     return
 
   try {
@@ -86,8 +85,11 @@ onRecordAfterCreateSuccess((e) => {
     // 商品与许愿是否相关：命中的关键词数量需达到阈值
     // （关键词较多时至少命中 2 个，只有一个关键词时命中即算）
     function isRelated(wish, text) {
+      const title = wish.getString('title').trim().toLowerCase()
+      // A short exact title is useful even if the description adds many unrelated keywords.
+      if (extractKeywords(title).length && text.includes(title)) return true
       const keywords = extractKeywords(
-        wish.getString('title') + ' ' + wish.getString('description')
+        title + ' ' + wish.getString('description')
       )
       if (!keywords.length) return false
       let hits = 0
@@ -108,39 +110,26 @@ onRecordAfterCreateSuccess((e) => {
 
     const wishes = e.app.findRecordsByFilter(
       'wishes',
-      "status = 'open' && moderationHidden = false",
-      '-created',
+      "status = 'open' && moderationHidden = false && user != {:seller} && user.muteWishMatch = false && (category = '' || category = {:category}) && (budgetMax = 0 || budgetMax >= {:price})",
+      '-created,-id',
       0,
-      0
+      0,
+      { seller, category: itemCategory, price: itemPrice }
     )
     if (!wishes.length) return
 
     const notifications = e.app.findCollectionByNameOrId('notifications')
-    let created = 0
+    const matches = new Map()
+    for (const wish of wishes) {
+      const wisher = wish.getString('user')
+      if (!matches.has(wisher) && isRelated(wish, text))
+        matches.set(wisher, wish)
+    }
+    if (!matches.size) return
 
+    // Keep text matching out of the write transaction.
     e.app.runInTransaction((tx) => {
-      for (const wish of wishes) {
-        const wisher = wish.getString('user')
-        // 自己发布的商品不提醒自己
-        if (wisher === seller) continue
-        // 若许愿限定了分类，则需分类一致
-        const wishCategory = wish.getString('category')
-        if (wishCategory && wishCategory !== itemCategory) continue
-        // 若许愿限定了预算上限，则商品价格不能超出预算
-        const budgetMax = wish.getFloat('budgetMax')
-        if (budgetMax > 0 && itemPrice > budgetMax) continue
-
-        if (!isRelated(wish, text)) continue
-
-        let user
-        try {
-          user = tx.findRecordById('users', wisher)
-        } catch {
-          continue
-        }
-        // 用户在设置里关闭了许愿匹配提醒
-        if (user.getBool('muteWishMatch')) continue
-
+      for (const [wisher, wish] of matches) {
         const notification = new Record(notifications)
         notification.set('user', wisher)
         notification.set('type', 'wish_match')
@@ -158,15 +147,8 @@ onRecordAfterCreateSuccess((e) => {
         )
         notification.set('read', false)
         tx.save(notification)
-        created++
       }
     })
-
-    if (created > 0) {
-      console.log(
-        'Item ' + item.id + ' matched ' + created + ' wish(es), notified'
-      )
-    }
   } catch (err) {
     console.error('wish match failed for item ' + e.record.id + ': ' + err)
   }

@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { mkdtempDisposableSync } from 'node:fs'
-import { createServer } from 'node:net'
+import { mkdtempDisposableSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import PocketBase, { getTokenPayload } from 'pocketbase'
+import { testPort } from './test-port.mjs'
 
 const server = fileURLToPath(new URL('../', import.meta.url))
 const pocketbase = join(
@@ -23,14 +23,11 @@ const overviewPath = '/api/campus-admin/overview'
 let backend
 
 try {
-  const socket = createServer().listen(0, '127.0.0.1')
-  await once(socket, 'listening')
-  const { port } = socket.address()
-  await new Promise((resolve) => socket.close(resolve))
-  const host = `127.0.0.1:${port}`
+  const host = '127.0.0.1:' + (await testPort())
   const url = `http://${host}`
   const args = [
     `--dir=${database.path}`,
+    '--dev=false',
     '--migrationsDir=pb_migrations',
     '--hooksDir=pb_hooks',
   ]
@@ -121,7 +118,7 @@ try {
   const category = await superuser
     .collection('categories')
     .create({ name: '数码', slug: 'electronics' })
-  const publish = () =>
+  const publish = (values = {}) =>
     seller.collection('items').create({
       title: 'Kindle 阅读器',
       description: '二手 Kindle 阅读器',
@@ -130,6 +127,7 @@ try {
       status: 'on_sale',
       seller: seller.authStore.record.id,
       category: category.id,
+      ...values,
     })
   const createIntent = (client, item) =>
     client.collection('orders').create({
@@ -150,19 +148,14 @@ try {
     client.collection(record.collectionName).getOne(record.id)
 
   const item = await publish()
-  await seller
-    .collection('users')
-    .update(seller.authStore.record.id, {
-      phone: '13800138000',
-      wechat: 'seller_wx',
-    })
+  await seller.collection('users').update(seller.authStore.record.id, {
+    phone: '13800138000',
+    wechat: 'seller_wx',
+  })
   const accepted = await createIntent(buyer, item)
   const pending = await createIntent(other, item)
   await seller.collection('orders').update(accepted.id, { status: 'accepted' })
-  assert.equal(
-    (await view(buyer, accepted)).sellerProfile.phone,
-    '13800138000'
-  )
+  assert.equal((await view(buyer, accepted)).sellerProfile.phone, '13800138000')
   await assert.rejects(seller.collection('items').delete(item.id), {
     status: 400,
   })
@@ -391,6 +384,86 @@ try {
     orders: 3,
   })
 
+  const submitReport = (client, record, reason = '诱导线下转账', extra = {}) =>
+    client.collection('reports').create({
+      kind: record.collectionName,
+      target: record.id,
+      reason,
+      ...extra,
+    })
+  const reports = (client) => client.collection('reports').getFullList()
+  const subject = await publish()
+  await assert.rejects(submitReport(seller, subject), { status: 400 })
+  await assert.rejects(submitReport(buyer, subject, '  '), { status: 400 })
+  await assert.rejects(submitReport(publicClient, subject), { status: 400 })
+  await assert.rejects(submitReport(admin, subject), { status: 400 })
+  await assert.rejects(
+    submitReport(buyer, subject, undefined, {
+      kind: 'users',
+      target: sellerAccount.id,
+    }),
+    { status: 400 }
+  )
+  const report = await submitReport(buyer, subject, '  诱导转账  ', {
+    reporter: other.authStore.record.id,
+    status: 'dismissed',
+    targetLabel: '伪造标题',
+  })
+  assert.equal(report.targetLabel, subject.title)
+  assert.equal(report.reason, '诱导转账')
+  assert.equal(report.status, 'pending')
+  assert(!('subject' in report))
+  await assert.rejects(submitReport(buyer, subject), { status: 400 })
+  assert.equal((await reports(buyer)).length, 1)
+  assert.equal((await reports(other)).length, 0)
+  assert.equal((await reports(publicClient)).length, 0)
+  await assert.rejects(view(seller, report), { status: 404 })
+  await assert.rejects(act(buyer, report, 'hide'), { status: 403 })
+  await assert.rejects(
+    admin.collection('reports').update(report.id, { status: 'dismissed' }),
+    { status: 403 }
+  )
+  const review = await view(admin, report)
+  assert.equal(review.subject.title, subject.title)
+  assert(!('reporter' in review) && !('phone' in review.subject))
+  const duplicate = await submitReport(other, subject)
+  await act(admin, report, 'hide', '存在虚假信息')
+  await assert.rejects(view(publicClient, subject), { status: 404 })
+  assert.equal((await view(buyer, report)).status, 'hidden')
+  assert.equal((await view(other, duplicate)).status, 'hidden')
+  await assert.rejects(act(admin, report, 'dismiss'), { status: 400 })
+  await moderate(admin, subject, false)
+  const feedback = await submitReport(seller, wish)
+  await act(admin, feedback, 'dismiss', '信息已核实')
+  assert.equal((await view(seller, feedback)).status, 'dismissed')
+  assert.equal((await view(buyer, wish)).moderationHidden, false)
+  const commentForReview = await other.collection('item_comments').create({
+    item: subject.id,
+    user: other.authStore.record.id,
+    content: '提供二手交易信息',
+  })
+  const flaggedComment = await submitReport(buyer, commentForReview)
+  await act(admin, flaggedComment, 'hide', '重复广告')
+  await assert.rejects(view(buyer, commentForReview), { status: 404 })
+  await moderate(admin, commentForReview, false)
+  assert.equal((await view(buyer, commentForReview)).moderationHidden, false)
+  const afterReview = await admin.collection('admin_actions').getFullList()
+  assert(
+    afterReview.some(
+      (row) =>
+        row.target === report.id &&
+        row.action === 'hide' &&
+        row.reason === '存在虚假信息'
+    )
+  )
+  const missing = await publish()
+  const stale = await submitReport(buyer, missing)
+  await seller.collection('items').delete(missing.id)
+  await assert.rejects(act(admin, stale, 'hide'), { status: 400 })
+  assert.equal((await view(buyer, stale)).status, 'pending')
+  await act(admin, stale, 'dismiss', '内容已由发布者删除')
+  console.log('举报去重、隐私、审核、留言恢复和操作记录检查通过。')
+
   const shortSession = await superuser
     .collection('users')
     .impersonate(adminUser.id, 4)
@@ -490,6 +563,124 @@ try {
     `交易约束通过 ${Object.keys(checks).length - failures.length}/${Object.keys(checks).length}`
   )
   assert.deepEqual(failures, [])
+
+  const meeting = await createIntent(buyer, await publish())
+  const send = (client, content, sender = client.authStore.record.id) =>
+    client
+      .collection('trade_messages')
+      .create({ order: meeting.id, sender, content })
+  const messages = (client) => client.collection('trade_messages').getFullList()
+  await assert.rejects(send(buyer, '尚未接受'), { status: 400 })
+  await seller.collection('orders').update(meeting.id, { status: 'accepted' })
+  await assert.rejects(send(other, '不相关用户'), { status: 400 })
+  await assert.rejects(send(buyer, '错用身份', meeting.seller), { status: 400 })
+  await assert.rejects(send(buyer, '   '), { status: 400 })
+  await assert.rejects(send(seller, '问'.repeat(501)), { status: 400 })
+  const proposal = await send(buyer, '  下午三点图书馆门口？  ')
+  assert.equal(proposal.content, '下午三点图书馆门口？')
+  assert.equal((await view(seller, proposal)).sender, meeting.buyer)
+  await send(seller, '可以')
+  assert.equal((await messages(buyer)).length, 2)
+  for (const outsider of [publicClient, other, admin]) {
+    assert.equal((await messages(outsider)).length, 0)
+    await assert.rejects(view(outsider, proposal), { status: 404 })
+  }
+  await assert.rejects(
+    buyer.collection('trade_messages').update(proposal.id, { content: '更改' }),
+    { status: 403 }
+  )
+  const alerts = await seller.collection('notifications').getFullList({
+    filter: seller.filter('order = {:id}', { id: meeting.id }),
+  })
+  assert.equal(alerts.length, 2)
+  assert(alerts.every((n) => !n.message.includes(proposal.content)))
+  await seller.collection('orders').update(meeting.id, { status: 'completed' })
+  await assert.rejects(send(buyer, '已结束'), { status: 400 })
+  assert.equal((await messages(seller)).length, 2)
+  console.log('面交会话的收发、访问范围和结束状态回归检查通过。')
+  const ask = (client, fields) =>
+    client.collection('wishes').create({
+      user: client.authStore.record.id,
+      title: '台灯',
+      description: '宿舍使用，期望可以调节亮度',
+      status: 'open',
+      ...fields,
+    })
+  const matched = async (client, product) =>
+    (
+      await client.collection('notifications').getList(1, 10, {
+        filter: client.filter("type = 'wish_match' && item = {:item}", {
+          item: product.id,
+        }),
+      })
+    ).totalItems
+  await ask(buyer, { budgetMax: 20 })
+  await ask(buyer, { category: category.id, budgetMax: 20 })
+  await ask(other, { budgetMax: 19.99 })
+  await ask(seller, {})
+  const lamp = await publish({
+    title: '米家台灯 Pro',
+    description: '闲置一学期',
+  })
+  assert.equal(
+    await matched(buyer, lamp),
+    1,
+    'a short title matches once even with a long wish description'
+  )
+  assert.equal(
+    await matched(other, lamp),
+    0,
+    'respect the budget down to the cent'
+  )
+  assert.equal(await matched(seller, lamp), 0)
+  await buyer
+    .collection('users')
+    .update(buyer.authStore.record.id, { muteWishMatch: true })
+  assert.equal(
+    await matched(
+      buyer,
+      await publish({
+        title: '台灯',
+        description: '宿舍使用，期望可以调节亮度',
+      })
+    ),
+    0
+  )
+  console.log('许愿匹配、提醒去重、预算及静音检查通过。')
+  for (const fields of [
+    { title: '   ' },
+    { description: '  ' },
+    { price: 0.009 },
+    { originalPrice: 1e9 },
+  ]) {
+    await assert.rejects(publish(fields), { status: 400 })
+  }
+  await assert.rejects(ask(buyer, { budgetMax: 8.125 }), { status: 400 })
+  await assert.rejects(
+    seller.collection('items').update(lamp.id, { price: 12.345 }),
+    { status: 400 }
+  )
+  assert.equal(
+    (await seller.collection('items').update(lamp.id, { price: 19.99 })).price,
+    19.99
+  )
+  console.log('商品和许愿的空白、金额边界检查通过。')
+
+  const photo = readFileSync(new URL('../fixtures/bike.webp', import.meta.url))
+  const compact = new File([photo], 'bike.webp', { type: 'image/webp' })
+  const large = new File(
+    [photo, new Uint8Array(160 * 1024)],
+    'compact_large.webp',
+    { type: 'image/webp' }
+  )
+  const product = await publish({ images: [compact, large] })
+  assert.match(product.images[0], /^compact_bike_/)
+  assert.doesNotMatch(product.images[1], /^compact_/)
+  assert.deepEqual(
+    (await seller.collection('items').update(product.id, { price: 25 })).images,
+    product.images
+  )
+  console.log('小图标记、超出阈值的图片和商品编辑检查通过。')
   console.log('登录会话、后台处置、交易、商品留言与通知回归检查通过。')
 } finally {
   if (backend && backend.exitCode === null) {

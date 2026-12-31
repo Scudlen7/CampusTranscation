@@ -1,5 +1,42 @@
 /// <reference path="../pb_data/types.d.ts" />
 
+onRecordValidate(
+  (e) => {
+    const record = e.record
+    const item = record.collection().name === 'items'
+    // PocketBase turns WebP thumbnails into PNG. Mark small originals once, without a file lookup per listing.
+    if (item) {
+      for (const file of record.getUnsavedFiles('images')) {
+        const name = file.name.replace(/^(compact_)+/i, '')
+        file.name =
+          file.size <= 128 * 1024 && /\.(webp|png)$/i.test(name)
+            ? 'compact_' + name
+            : name
+      }
+    }
+    const before = record.original()
+    for (const key of ['title', 'description']) {
+      const value = record.getString(key)
+      if (!record.isNew() && before.getString(key) === value) continue
+      const text = value.trim()
+      if (key === 'title' && text.length < 2)
+        throw new BadRequestError('标题至少需要两个字')
+      if (key === 'description' && item && !text)
+        throw new BadRequestError('商品描述不能为空')
+      record.set(key, text)
+    }
+    for (const key of item ? ['price', 'originalPrice'] : ['budgetMax']) {
+      const value = record.getFloat(key)
+      if (!record.isNew() && before.getFloat(key) === value) continue
+      if (value < 0 || value >= 1e8 || Math.round(value * 100) / 100 !== value)
+        throw new BadRequestError('金额最多 8 位整数和 2 位小数')
+    }
+    e.next()
+  },
+  'items',
+  'wishes'
+)
+
 routerAdd(
   'POST',
   '/api/market/items/{id}/view',
