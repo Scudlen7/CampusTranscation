@@ -34,13 +34,11 @@ onRecordEnrich(
     const role = !item && auth.id === seller ? 'buyer' : 'seller'
     const id = role === 'buyer' ? buyer : seller
     const user = e.app.findRecordById('users', id)
-    // 已取消的意向单不再暴露双方手机号与微信号，保护个人隐私
-    const orderCancelled = !item && e.record.getString('status') === 'cancelled'
     const fields = item
-      ? ['nickname', 'name', 'avatar', 'campus', 'bio']
-      : orderCancelled
-        ? ['nickname', 'name']
-        : ['nickname', 'name', 'phone', 'wechat']
+      ? ['nickname', 'avatar', 'campus', 'bio']
+      : e.record.getString('status') === 'accepted'
+        ? ['nickname', 'phone', 'wechat']
+        : ['nickname']
     const profile = { id }
     for (const field of fields) profile[field] = user.getString(field)
 
@@ -117,8 +115,7 @@ onRecordAfterCreateSuccess((e) => {
     const order = e.record
     const buyer = e.app.findRecordById('users', order.getString('buyer'))
     const item = e.app.findRecordById('items', order.getString('item'))
-    const buyerName =
-      buyer.getString('nickname') || buyer.getString('name') || '有同学'
+    const buyerName = buyer.getString('nickname') || '有同学'
 
     const notify = require(`${__hooks}/lib/market-notification.js`)
     notify(e.app, {
@@ -206,6 +203,8 @@ onRecordUpdateRequest((e) => {
     const status = item.getString('status')
     const body = e.requestInfo().body
     if ('status' in body && e.record.getString('status') !== status) {
+      if (e.record.getString('status') === 'reserved')
+        throw new BadRequestError('请在「我的交易」接受购买意向来预订商品')
       const accepted = tx.findRecordsByFilter(
         'orders',
         "item = {:item} && status = 'accepted'",
@@ -230,37 +229,46 @@ onRecordUpdateRequest((e) => {
     } finally {
       e.app = app
     }
+  })
+}, 'items')
 
-    // 卖家把商品标记为已售出（例如线下已经卖掉）后，
-    // 还在「待处理」的意向单不会有人再处理，这里一并婉拒并通知买家，
-    // 否则买家会一直看到「待处理」，也不清楚商品已经没了。
-    const nextStatus = e.record.getString('status')
-    if (nextStatus === 'sold' && status !== 'sold') {
-      try {
-        const pending = tx.findRecordsByFilter(
-          'orders',
-          "item = {:item} && status = 'pending'",
-          '',
-          0,
-          0,
-          { item: item.id }
-        )
-        const notify = require(`${__hooks}/lib/market-notification.js`)
-        const title = item.getString('title')
-        for (const order of pending) {
-          order.set('status', 'cancelled')
-          tx.save(order)
-          notify(tx, {
-            user: order.getString('buyer'),
-            type: 'order_update',
-            item: item.id,
-            order: order.id,
-            message: `「${title}」已被卖家标记为已售出，你的购买意向已自动结束`,
-          })
-        }
-      } catch (err) {
-        console.error('auto cancel pending orders failed: ' + err)
-      }
+// Both manual sales and accepted orders save the item before committing.
+onRecordUpdate((e) => {
+  const item = e.record
+  if (
+    item.getString('status') !== 'sold' ||
+    item.original().getString('status') === 'sold'
+  )
+    return e.next()
+
+  const app = e.app
+  app.runInTransaction((tx) => {
+    e.app = tx
+    try {
+      e.next()
+    } finally {
+      e.app = app
+    }
+    const pending = tx.findRecordsByFilter(
+      'orders',
+      "item = {:item} && status = 'pending'",
+      '',
+      0,
+      0,
+      { item: item.id }
+    )
+    const notify = require(`${__hooks}/lib/market-notification.js`)
+    const title = item.getString('title')
+    for (const order of pending) {
+      order.set('status', 'cancelled')
+      tx.save(order)
+      notify(tx, {
+        user: order.getString('buyer'),
+        type: 'order_update',
+        item: item.id,
+        order: order.id,
+        message: `「${title}」已售出，你的购买意向已自动结束`,
+      })
     }
   })
 }, 'items')
@@ -344,8 +352,7 @@ onRecordAfterCreateSuccess((e) => {
     if (authorId === sellerId) return
 
     const author = e.app.findRecordById('users', authorId)
-    const authorName =
-      author.getString('nickname') || author.getString('name') || '有同学'
+    const authorName = author.getString('nickname') || '有同学'
 
     const notify = require(`${__hooks}/lib/market-notification.js`)
     notify(e.app, {
