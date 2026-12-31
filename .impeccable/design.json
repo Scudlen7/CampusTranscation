@@ -1,0 +1,546 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-31T15:18:41Z",
+  "title": "Design System: 校园集市",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "松绿",
+        "tonalRamp": [
+          "oklch(15% 0.0293 170.4)",
+          "oklch(27% 0.0527 170.4)",
+          "oklch(38% 0.0742 170.4)",
+          "oklch(50% 0.0895 170.4)",
+          "oklch(61% 0.0895 170.4)",
+          "oklch(73% 0.069 170.4)",
+          "oklch(84% 0.0409 170.4)",
+          "oklch(95% 0.0127 170.4)"
+        ]
+      },
+      "primary-foreground": {
+        "role": "neutral",
+        "displayName": "主按钮白字",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(27% 0 0)",
+          "oklch(38% 0 0)",
+          "oklch(50% 0 0)",
+          "oklch(61% 0 0)",
+          "oklch(73% 0 0)",
+          "oklch(84% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "secondary": {
+        "role": "secondary",
+        "displayName": "薄荷浅底",
+        "tonalRamp": [
+          "oklch(15% 0.0055 172.6)",
+          "oklch(27% 0.0099 172.6)",
+          "oklch(38% 0.0139 172.6)",
+          "oklch(50% 0.0161 172.6)",
+          "oklch(61% 0.0161 172.6)",
+          "oklch(73% 0.0124 172.6)",
+          "oklch(84% 0.0074 172.6)",
+          "oklch(95% 0.0023 172.6)"
+        ]
+      },
+      "secondary-foreground": {
+        "role": "secondary",
+        "displayName": "薄荷底深字",
+        "tonalRamp": [
+          "oklch(15% 0.028 170)",
+          "oklch(27% 0.0505 170)",
+          "oklch(38% 0.0711 170)",
+          "oklch(50% 0.0823 170)",
+          "oklch(61% 0.0823 170)",
+          "oklch(73% 0.0635 170)",
+          "oklch(84% 0.0376 170)",
+          "oklch(95% 0.0117 170)"
+        ]
+      },
+      "accent": {
+        "role": "secondary",
+        "displayName": "悬停浅绿",
+        "tonalRamp": [
+          "oklch(15% 0.0086 172)",
+          "oklch(27% 0.0156 172)",
+          "oklch(38% 0.0219 172)",
+          "oklch(50% 0.0254 172)",
+          "oklch(61% 0.0254 172)",
+          "oklch(73% 0.0196 172)",
+          "oklch(84% 0.0116 172)",
+          "oklch(95% 0.0036 172)"
+        ]
+      },
+      "accent-foreground": {
+        "role": "secondary",
+        "displayName": "悬停深绿",
+        "tonalRamp": [
+          "oklch(15% 0.026 170.2)",
+          "oklch(27% 0.0468 170.2)",
+          "oklch(38% 0.066 170.2)",
+          "oklch(50% 0.0764 170.2)",
+          "oklch(61% 0.0764 170.2)",
+          "oklch(73% 0.0589 170.2)",
+          "oklch(84% 0.0349 170.2)",
+          "oklch(95% 0.0109 170.2)"
+        ]
+      },
+      "price": {
+        "role": "tertiary",
+        "displayName": "砖橘",
+        "tonalRamp": [
+          "oklch(15% 0.0511 35.9)",
+          "oklch(27% 0.0921 35.9)",
+          "oklch(38% 0.1296 35.9)",
+          "oklch(50% 0.1661 35.9)",
+          "oklch(61% 0.1661 35.9)",
+          "oklch(73% 0.1281 35.9)",
+          "oklch(84% 0.0759 35.9)",
+          "oklch(95% 0.0237 35.9)"
+        ]
+      },
+      "favorite": {
+        "role": "tertiary",
+        "displayName": "收藏莓红",
+        "tonalRamp": [
+          "oklch(15% 0.0589 17.5)",
+          "oklch(27% 0.106 17.5)",
+          "oklch(38% 0.1492 17.5)",
+          "oklch(50% 0.1763 17.5)",
+          "oklch(61% 0.1763 17.5)",
+          "oklch(73% 0.136 17.5)",
+          "oklch(84% 0.0806 17.5)",
+          "oklch(95% 0.0246 17.5)"
+        ]
+      },
+      "destructive": {
+        "role": "tertiary",
+        "displayName": "警示红",
+        "tonalRamp": [
+          "oklch(15% 0.0602 22.2)",
+          "oklch(27% 0.1084 22.2)",
+          "oklch(38% 0.1526 22.2)",
+          "oklch(50% 0.184 22.2)",
+          "oklch(61% 0.184 22.2)",
+          "oklch(73% 0.1419 22.2)",
+          "oklch(84% 0.0841 22.2)",
+          "oklch(95% 0.0247 22.2)"
+        ]
+      },
+      "background": {
+        "role": "neutral",
+        "displayName": "雾白",
+        "tonalRamp": [
+          "oklch(15% 0.0008 165.1)",
+          "oklch(27% 0.0015 165.1)",
+          "oklch(38% 0.0021 165.1)",
+          "oklch(50% 0.0024 165.1)",
+          "oklch(61% 0.0024 165.1)",
+          "oklch(73% 0.0019 165.1)",
+          "oklch(84% 0.0011 165.1)",
+          "oklch(95% 0.0003 165.1)"
+        ]
+      },
+      "foreground": {
+        "role": "neutral",
+        "displayName": "墨绿",
+        "tonalRamp": [
+          "oklch(15% 0.0101 177.6)",
+          "oklch(27% 0.0182 177.6)",
+          "oklch(38% 0.0257 177.6)",
+          "oklch(50% 0.0298 177.6)",
+          "oklch(61% 0.0298 177.6)",
+          "oklch(73% 0.0229 177.6)",
+          "oklch(84% 0.0136 177.6)",
+          "oklch(95% 0.0042 177.6)"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "面板白",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(27% 0 0)",
+          "oklch(38% 0 0)",
+          "oklch(50% 0 0)",
+          "oklch(61% 0 0)",
+          "oklch(73% 0 0)",
+          "oklch(84% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "灰绿底",
+        "tonalRamp": [
+          "oklch(15% 0.002 170.4)",
+          "oklch(27% 0.0036 170.4)",
+          "oklch(38% 0.0051 170.4)",
+          "oklch(50% 0.0059 170.4)",
+          "oklch(61% 0.0059 170.4)",
+          "oklch(73% 0.0045 170.4)",
+          "oklch(84% 0.0027 170.4)",
+          "oklch(95% 0.0008 170.4)"
+        ]
+      },
+      "muted-foreground": {
+        "role": "neutral",
+        "displayName": "灰绿字",
+        "tonalRamp": [
+          "oklch(15% 0.0087 175.1)",
+          "oklch(27% 0.0158 175.1)",
+          "oklch(38% 0.0222 175.1)",
+          "oklch(50% 0.0257 175.1)",
+          "oklch(61% 0.0257 175.1)",
+          "oklch(73% 0.0198 175.1)",
+          "oklch(84% 0.0117 175.1)",
+          "oklch(95% 0.0036 175.1)"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "浅灰绿分隔线",
+        "tonalRamp": [
+          "oklch(15% 0.004 170.2)",
+          "oklch(27% 0.0073 170.2)",
+          "oklch(38% 0.0103 170.2)",
+          "oklch(50% 0.0119 170.2)",
+          "oklch(61% 0.0119 170.2)",
+          "oklch(73% 0.0092 170.2)",
+          "oklch(84% 0.0054 170.2)",
+          "oklch(95% 0.0017 170.2)"
+        ]
+      },
+      "input": {
+        "role": "neutral",
+        "displayName": "输入框描边",
+        "tonalRamp": [
+          "oklch(15% 0.0071 177.3)",
+          "oklch(27% 0.0128 177.3)",
+          "oklch(38% 0.018 177.3)",
+          "oklch(50% 0.0209 177.3)",
+          "oklch(61% 0.0209 177.3)",
+          "oklch(73% 0.0161 177.3)",
+          "oklch(84% 0.0095 177.3)",
+          "oklch(95% 0.0029 177.3)"
+        ]
+      },
+      "ring": {
+        "role": "primary",
+        "displayName": "焦点绿",
+        "tonalRamp": [
+          "oklch(15% 0.0296 169.9)",
+          "oklch(27% 0.0534 169.9)",
+          "oklch(38% 0.0752 169.9)",
+          "oklch(50% 0.0983 169.9)",
+          "oklch(61% 0.1003 169.9)",
+          "oklch(73% 0.0774 169.9)",
+          "oklch(84% 0.0458 169.9)",
+          "oklch(95% 0.0143 169.9)"
+        ]
+      },
+      "warm-primary": {
+        "role": "primary",
+        "displayName": "陶土棕",
+        "tonalRamp": [
+          "oklch(15% 0.0388 38.6)",
+          "oklch(27% 0.0698 38.6)",
+          "oklch(38% 0.0983 38.6)",
+          "oklch(50% 0.1138 38.6)",
+          "oklch(61% 0.1138 38.6)",
+          "oklch(73% 0.0878 38.6)",
+          "oklch(84% 0.052 38.6)",
+          "oklch(95% 0.0162 38.6)"
+        ]
+      },
+      "warm-price": {
+        "role": "tertiary",
+        "displayName": "赭红",
+        "tonalRamp": [
+          "oklch(15% 0.054 33.9)",
+          "oklch(27% 0.0972 33.9)",
+          "oklch(38% 0.1368 33.9)",
+          "oklch(50% 0.1584 33.9)",
+          "oklch(61% 0.1584 33.9)",
+          "oklch(73% 0.1222 33.9)",
+          "oklch(84% 0.0724 33.9)",
+          "oklch(95% 0.0226 33.9)"
+        ]
+      },
+      "warm-background": {
+        "role": "neutral",
+        "displayName": "纸米白",
+        "tonalRamp": [
+          "oklch(15% 0.0037 85)",
+          "oklch(27% 0.0067 85)",
+          "oklch(38% 0.0095 85)",
+          "oklch(50% 0.011 85)",
+          "oklch(61% 0.011 85)",
+          "oklch(73% 0.0084 85)",
+          "oklch(84% 0.005 85)",
+          "oklch(95% 0.0015 85)"
+        ]
+      },
+      "dark-primary": {
+        "role": "primary",
+        "displayName": "薄荷亮绿",
+        "tonalRamp": [
+          "oklch(15% 0.0304 166.7)",
+          "oklch(27% 0.0547 166.7)",
+          "oklch(38% 0.077 166.7)",
+          "oklch(50% 0.1027 166.7)",
+          "oklch(61% 0.1136 166.7)",
+          "oklch(73% 0.0876 166.7)",
+          "oklch(84% 0.0519 166.7)",
+          "oklch(95% 0.0162 166.7)"
+        ]
+      },
+      "dark-price": {
+        "role": "tertiary",
+        "displayName": "亮杏橘",
+        "tonalRamp": [
+          "oklch(15% 0.0409 38.5)",
+          "oklch(27% 0.0736 38.5)",
+          "oklch(38% 0.1036 38.5)",
+          "oklch(50% 0.12 38.5)",
+          "oklch(61% 0.12 38.5)",
+          "oklch(73% 0.0926 38.5)",
+          "oklch(84% 0.0548 38.5)",
+          "oklch(95% 0.0171 38.5)"
+        ]
+      },
+      "dark-background": {
+        "role": "neutral",
+        "displayName": "夜墨绿",
+        "tonalRamp": [
+          "oklch(15% 0.0055 182.2)",
+          "oklch(27% 0.01 182.2)",
+          "oklch(38% 0.014 182.2)",
+          "oklch(50% 0.0163 182.2)",
+          "oklch(61% 0.0163 182.2)",
+          "oklch(73% 0.0125 182.2)",
+          "oklch(84% 0.0074 182.2)",
+          "oklch(95% 0.0023 182.2)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "页面标题",
+        "purpose": "发布、许愿墙和管理页的宽屏标题。"
+      },
+      "section": {
+        "displayName": "列表分区",
+        "purpose": "宽屏商品和许愿列表的分区标题。"
+      },
+      "title": {
+        "displayName": "商品标题",
+        "purpose": "宽屏商品网格内单行显示名称。"
+      },
+      "body": {
+        "displayName": "正文",
+        "purpose": "操作说明和列表正文。"
+      },
+      "label": {
+        "displayName": "操作文字",
+        "purpose": "按钮和分类标签。"
+      },
+      "caption": {
+        "displayName": "辅助信息",
+        "purpose": "校区、时间、原价和数量旁的补充信息。"
+      },
+      "price": {
+        "displayName": "商品现价",
+        "purpose": "窄屏商品网格内的等宽数字。"
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-xs",
+        "value": "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+        "purpose": "实底与描边按钮贴近背景的浅阴影。"
+      },
+      {
+        "name": "shadow-sm",
+        "value": "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",
+        "purpose": "搜索框和图片收藏按钮。"
+      },
+      {
+        "name": "shadow-md",
+        "value": "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)",
+        "purpose": "筛选浮层和选择菜单。"
+      },
+      {
+        "name": "shadow-lg",
+        "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+        "purpose": "对话框正文。"
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-in-out",
+        "value": "cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "按钮、分类和商品图片的默认缓动。"
+      },
+      {
+        "name": "transition-colors",
+        "value": "150ms",
+        "purpose": "按钮和导航项变色。"
+      },
+      {
+        "name": "dialog",
+        "value": "200ms",
+        "purpose": "对话框淡入与缩放。"
+      },
+      {
+        "name": "item-cover",
+        "value": "300ms",
+        "purpose": "允许动效时，悬停封面放大至 1.035 倍。"
+      },
+      {
+        "name": "reduced-motion",
+        "value": "0.01ms",
+        "purpose": "开启减少动态效果后，过渡和动画接近即时完成。"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "40rem"
+      },
+      {
+        "name": "md",
+        "value": "48rem"
+      },
+      {
+        "name": "lg",
+        "value": "64rem"
+      },
+      {
+        "name": "xl",
+        "value": "80rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "主按钮",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "执行表单的主要动作。",
+      "html": "<button class=\"ds-button-primary\" type=\"button\">应用筛选</button>",
+      "css": ".ds-button-primary{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;height:2.5rem;padding:.5rem 1rem;border:0;border-radius:calc(var(--radius, .75rem) - 2px);background:var(--primary, #00664f);color:var(--primary-foreground, #fff);font:500 .875rem/1.25rem Inter, system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05);transition:color 150ms cubic-bezier(0.4, 0, 0.2, 1),background-color 150ms cubic-bezier(0.4, 0, 0.2, 1)}.ds-button-primary:hover{background:color-mix(in oklab, var(--primary, #00664f) 90%, transparent)}.ds-button-primary:focus-visible{outline:none;border-color:var(--ring, #00775c);box-shadow:0 0 0 3px color-mix(in oklab, var(--ring, #00775c) 50%, transparent),0 1px 2px 0 rgb(0 0 0 / 0.05)}.ds-button-primary:disabled{pointer-events:none;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-button-primary{transition-duration:.01ms}}"
+    },
+    {
+      "name": "次按钮",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "以浅底标记次要操作。",
+      "html": "<button class=\"ds-button-secondary\" type=\"button\">已找到</button>",
+      "css": ".ds-button-secondary{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;height:2.5rem;padding:.5rem 1rem;border:0;border-radius:calc(var(--radius, .75rem) - 2px);background:var(--secondary, #e6f4ef);color:var(--secondary-foreground, #005a45);font:500 .875rem/1.25rem Inter, system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05);transition:color 150ms cubic-bezier(0.4, 0, 0.2, 1),background-color 150ms cubic-bezier(0.4, 0, 0.2, 1)}.ds-button-secondary:hover{background:color-mix(in oklab, var(--secondary, #e6f4ef) 80%, transparent)}.ds-button-secondary:focus-visible{outline:none;border-color:var(--ring, #00775c);box-shadow:0 0 0 3px color-mix(in oklab, var(--ring, #00775c) 50%, transparent),0 1px 2px 0 rgb(0 0 0 / 0.05)}.ds-button-secondary:disabled{pointer-events:none;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-button-secondary{transition-duration:.01ms}}"
+    },
+    {
+      "name": "描边按钮",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "与主操作并列，用于取消或重置。",
+      "html": "<button class=\"ds-button-outline\" type=\"button\">取消</button>",
+      "css": ".ds-button-outline{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;height:2.5rem;padding:.5rem 1rem;border:1px solid light-dark(var(--border, #dce6e2), var(--input, #adbfba));border-radius:calc(var(--radius, .75rem) - 2px);background:light-dark(var(--background, #f8faf9), color-mix(in oklab, var(--input, #adbfba) 30%, transparent));color:var(--foreground, #152b26);font:500 .875rem/1.25rem Inter, system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05);transition:color 150ms cubic-bezier(0.4, 0, 0.2, 1),background-color 150ms cubic-bezier(0.4, 0, 0.2, 1)}.ds-button-outline:hover{background:light-dark(var(--accent, #ddf3eb), color-mix(in oklab, var(--input, #adbfba) 50%, transparent));color:var(--accent-foreground, #00513e)}.ds-button-outline:focus-visible{outline:none;border-color:var(--ring, #00775c);box-shadow:0 0 0 3px color-mix(in oklab, var(--ring, #00775c) 50%, transparent),0 1px 2px 0 rgb(0 0 0 / 0.05)}.ds-button-outline:disabled{pointer-events:none;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-button-outline{transition-duration:.01ms}}"
+    },
+    {
+      "name": "透明按钮",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "用于列表工具和辅助入口。",
+      "html": "<button class=\"ds-button-ghost\" type=\"button\">筛选</button>",
+      "css": ".ds-button-ghost{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;height:2.5rem;padding:.5rem 1rem;border:0;border-radius:calc(var(--radius, .75rem) - 2px);background:transparent;color:var(--foreground, #152b26);font:500 .875rem/1.25rem Inter, system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;white-space:nowrap;cursor:pointer;transition:color 150ms cubic-bezier(0.4, 0, 0.2, 1),background-color 150ms cubic-bezier(0.4, 0, 0.2, 1)}.ds-button-ghost:hover{background:light-dark(var(--accent, #ddf3eb), color-mix(in oklab, var(--accent, #ddf3eb) 50%, transparent));color:var(--accent-foreground, #00513e)}.ds-button-ghost:focus-visible{outline:none;border-color:var(--ring, #00775c);box-shadow:0 0 0 3px color-mix(in oklab, var(--ring, #00775c) 50%, transparent)}.ds-button-ghost:disabled{pointer-events:none;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-button-ghost{transition-duration:.01ms}}"
+    },
+    {
+      "name": "链接按钮",
+      "kind": "button",
+      "refersTo": "button-link",
+      "description": "文字操作悬停时显示下划线。",
+      "html": "<button class=\"ds-button-link\" type=\"button\">查看全部</button>",
+      "css": ".ds-button-link{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;height:2.5rem;padding:.5rem 1rem;border:0;border-radius:calc(var(--radius, .75rem) - 2px);background:transparent;color:var(--primary, #00664f);font:500 .875rem/1.25rem Inter, system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;white-space:nowrap;cursor:pointer;text-underline-offset:4px;transition:color 150ms cubic-bezier(0.4, 0, 0.2, 1),background-color 150ms cubic-bezier(0.4, 0, 0.2, 1)}.ds-button-link:hover{text-decoration:underline}.ds-button-link:focus-visible{outline:none;border-color:var(--ring, #00775c);box-shadow:0 0 0 3px color-mix(in oklab, var(--ring, #00775c) 50%, transparent)}.ds-button-link:disabled{pointer-events:none;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-button-link{transition-duration:.01ms}}"
+    },
+    {
+      "name": "危险操作按钮",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "在确认窗口里写清将要删除的对象。",
+      "html": "<button class=\"ds-button-destructive\" type=\"button\">删除许愿</button>",
+      "css": ".ds-button-destructive{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;height:2.5rem;padding:.5rem 1rem;border:0;border-radius:calc(var(--radius, .75rem) - 2px);background:light-dark(var(--destructive, #be2936), color-mix(in oklab, var(--destructive, #be2936) 60%, transparent));color:#fff;font:500 .875rem/1.25rem Inter, system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05);transition:color 150ms cubic-bezier(0.4, 0, 0.2, 1),background-color 150ms cubic-bezier(0.4, 0, 0.2, 1)}.ds-button-destructive:hover{background:color-mix(in oklab, var(--destructive, #be2936) 90%, transparent)}.ds-button-destructive:focus-visible{outline:none;border-color:var(--ring, #00775c);box-shadow:0 0 0 3px light-dark(color-mix(in oklab, var(--destructive, #be2936) 20%, transparent), color-mix(in oklab, var(--destructive, #be2936) 40%, transparent)),0 1px 2px 0 rgb(0 0 0 / 0.05)}.ds-button-destructive:disabled{pointer-events:none;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-button-destructive{transition-duration:.01ms}}"
+    },
+    {
+      "name": "文本输入框",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "用于价格筛选等单行字段，保留校验和键盘焦点状态。",
+      "html": "<input class=\"ds-input\" aria-label=\"最低价\" placeholder=\"最低价\" inputmode=\"decimal\">",
+      "css": ".ds-input{min-width:0;width:100%;height:2.5rem;border:1px solid var(--input, #adbfba);border-radius:calc(var(--radius, .75rem) - 2px);padding:.25rem .75rem;color:var(--foreground, #152b26);background:light-dark(transparent, color-mix(in oklab, var(--input, #adbfba) 30%, transparent));caret-color:var(--primary, #00664f);font:400 1rem/1.5rem Inter, system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;transition:color 150ms cubic-bezier(0.4, 0, 0.2, 1),box-shadow 150ms cubic-bezier(0.4, 0, 0.2, 1)}.ds-input::placeholder{color:var(--muted-foreground, #576b65)}.ds-input:focus-visible{outline:none;border-color:var(--ring, #00775c);box-shadow:0 0 0 3px color-mix(in oklab, var(--ring, #00775c) 50%, transparent)}.ds-input[aria-invalid=true]{border-color:var(--destructive, #be2936)}.ds-input[aria-invalid=true]:focus-visible{box-shadow:0 0 0 3px light-dark(color-mix(in oklab, var(--destructive, #be2936) 20%, transparent), color-mix(in oklab, var(--destructive, #be2936) 40%, transparent))}.ds-input:disabled{pointer-events:none;opacity:.5}@media(min-width:48rem){.ds-input{font-size:.875rem;line-height:1.25rem}}@media(prefers-reduced-motion:reduce){.ds-input{transition-duration:.01ms}}"
+    },
+    {
+      "name": "集市导航",
+      "kind": "nav",
+      "refersTo": "market-nav",
+      "description": "桌面主导航以粗体和下划线突出当前入口。",
+      "html": "<nav class=\"ds-nav\" aria-label=\"主导航\"><a href=\"#ds-market\" aria-current=\"page\">逛集市</a><a href=\"#ds-wishes\">许愿墙</a><a href=\"#ds-orders\">我的交易</a><a href=\"#ds-favorites\">我的收藏</a></nav>",
+      "css": ".ds-nav{display:flex;align-items:stretch;gap:1.75rem;height:4.5rem;overflow-x:auto;background:var(--card, #fff);color:var(--muted-foreground, #576b65);border-bottom:1px solid var(--border, #dce6e2);font:500 15px/1.5 Inter, system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif}.ds-nav a{position:relative;display:flex;align-items:center;white-space:nowrap;color:inherit;text-decoration:none;transition:color 150ms cubic-bezier(0.4, 0, 0.2, 1)}.ds-nav a:hover,.ds-nav a[aria-current=page]{color:var(--primary, #00664f)}.ds-nav a[aria-current=page]{font-weight:700}.ds-nav a[aria-current=page]::after{content:'';position:absolute;inset:auto .25rem 0;height:3px;border-radius:8px 8px 0 0;background:currentColor}.ds-nav a:focus-visible{outline:2px solid var(--ring, #00775c);outline-offset:3px;outline-offset:-2px}@media(min-width:64rem){.ds-nav{gap:2.5rem}}@media(prefers-reduced-motion:reduce){.ds-nav a{transition-duration:.01ms}}"
+    },
+    {
+      "name": "商品分类",
+      "kind": "chip",
+      "refersTo": "category-selected",
+      "description": "对照当前分类与可切换分类的文字、图标和悬停样式。",
+      "html": "<div class=\"ds-categories\" role=\"group\" aria-label=\"分类\"><button type=\"button\" aria-pressed=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\"></rect><rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\"></rect><rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\"></rect><rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\"></rect></svg>全部</button><button type=\"button\" aria-pressed=\"false\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 7v14\"></path><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"></path></svg>教材书籍</button></div>",
+      "css": ".ds-categories{display:flex;gap:.25rem;flex-wrap:wrap}.ds-categories button{display:flex;align-items:center;justify-content:center;gap:.375rem;height:2.5rem;padding:0 .75rem;border:0;border-radius:1.25rem;color:var(--foreground, #152b26);background:transparent;cursor:pointer;font:500 .875rem/1.25rem Inter, system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;transition:color 150ms cubic-bezier(0.4, 0, 0.2, 1),background-color 150ms cubic-bezier(0.4, 0, 0.2, 1)}.ds-categories button:hover{background:var(--muted, #edf2f0);color:var(--primary, #00664f)}.ds-categories button[aria-pressed=true]{background:var(--primary, #00664f);color:var(--primary-foreground, #fff)}.ds-categories button:focus-visible{outline:2px solid var(--ring, #00775c);outline-offset:-2px}.ds-categories button[aria-pressed=true]:focus-visible{outline-color:currentColor}@media(min-width:40rem){.ds-categories{gap:.5rem}}@media(min-width:80rem){.ds-categories button{padding-inline:1rem}}@media(prefers-reduced-motion:reduce){.ds-categories button{transition-duration:.01ms}}"
+    },
+    {
+      "name": "商品卡片",
+      "kind": "card",
+      "refersTo": "item-card",
+      "description": "示例展示封面缺图时的占位、独立收藏按钮和售价层级。",
+      "html": "<article class=\"ds-item\"><a href=\"#ds-item\"><span class=\"ds-cover\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5\"></path><path d=\"M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244\"></path><path d=\"M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05\"></path></svg>暂无图片</span><span class=\"ds-copy\"><strong>雾蓝色真无线蓝牙耳机</strong><span class=\"ds-price\"><b>¥210</b><del>¥349</del><span>几乎全新</span></span><span class=\"ds-meta\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"></path><circle cx=\"12\" cy=\"10\" r=\"3\"></circle></svg>滴水湖校区<span>李华本华</span><span>26分钟前</span></span></span></a><button type=\"button\" aria-label=\"收藏\" aria-pressed=\"false\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5\"></path></svg></button></article>",
+      "css": ".ds-item{position:relative;width:100%;max-width:18.0625rem;font:400 .75rem/1rem Inter, system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;color:var(--foreground, #152b26)}.ds-item a{display:block;color:inherit;text-decoration:none;border-radius:1rem}.ds-cover{aspect-ratio:1;display:grid;place-content:center;justify-items:center;gap:.5rem;border-radius:1rem;background:var(--muted, #edf2f0);font-size:.875rem;line-height:1.25rem;color:var(--muted-foreground, #576b65)}.ds-copy{display:grid;grid-template-columns:minmax(0,1fr);margin-top:.625rem;gap:.375rem;padding-inline:.125rem}.ds-copy strong{font-size:.875rem;line-height:1.25rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ds-item:hover strong{color:var(--primary, #00664f)}.ds-price,.ds-meta{display:flex;align-items:center;gap:.25rem;color:var(--muted-foreground, #576b65)}.ds-price{flex-wrap:wrap;column-gap:.5rem}.ds-price b{font-size:1.25rem;line-height:1.5rem;color:var(--price, #be421f);letter-spacing:-.025em;font-weight:700;font-variant-numeric:tabular-nums}.ds-price span,.ds-meta span:first-of-type{display:none}.ds-price span,.ds-meta span:last-child{margin-inline-start:auto}.ds-meta span:first-of-type{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.ds-item button{position:absolute;inset:.5rem .5rem auto auto;display:grid;place-items:center;width:2.25rem;height:2.25rem;border:0;border-radius:50%;color:#27413a;background:rgb(255 255 255 / .95);box-shadow:0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);cursor:pointer;transition:color 150ms cubic-bezier(0.4, 0, 0.2, 1),background-color 150ms cubic-bezier(0.4, 0, 0.2, 1)}.ds-item button:hover,.ds-item button[aria-pressed=true]{color:#ba2d43}.ds-item button:hover{background:#fff}.ds-item button[aria-pressed=true] svg{fill:currentColor}.ds-item button:active{transform:scale(.95)}.ds-item :is(a,button):focus-visible{outline:2px solid var(--ring, #00775c);outline-offset:3px}@media(min-width:40rem){.ds-cover{aspect-ratio:6/5}.ds-copy strong{font-size:1rem;line-height:1.5rem}.ds-price b{font-size:1.35rem}.ds-price span,.ds-meta span:first-of-type{display:block}.ds-meta{gap:.5rem;margin-top:.25rem}.ds-item button{top:.75rem;right:.75rem}}@media(min-width:48rem){.ds-copy{margin-top:.75rem}}@media(prefers-reduced-motion:reduce){.ds-item button{transition-duration:.01ms}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "校园摄影集",
+    "overview": "集市和登录页用河畔的单车、石桥与红砖楼标明地点。进入商品列表，照片占据每列的大部分空间。标题、售价和校区紧跟照片，方便同学在相邻几件商品之间比较。\n\n许愿和交易记录以文字为主，留足换行空间，把预算或下一步操作放在容易找到的位置。管理员在独立侧栏里切换任务，沿用同一套文字、边框和按钮。",
+    "keyCharacteristics": [
+      "绿色购物袋标志带一颗黄点，旁边保留中文名「校园集市」。",
+      "松绿标识当前选择和主操作，砖橘突出金额，灰绿承载地点与时间。",
+      "列表封面填满画幅，详情图保留全貌。"
+    ],
+    "rules": [
+      {
+        "name": "The Price Rule",
+        "body": "现价和预算使用金额色。原价高于现价时才显示，并以次要文字色加删除线。",
+        "section": "colors"
+      },
+      {
+        "name": "The Title Rule",
+        "body": "商品网格允许标题单行省略。详情标题和许愿正文允许长中文与连续字符换行。",
+        "section": "typography"
+      },
+      {
+        "name": "The Photo Rule",
+        "body": "商品列表用留白分组。图片裁切在自己的圆角内，收藏按钮浮在图上，整张商品卡保持平面。",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do 在窄屏同时检查长标题、大额价格和完整校区名，保留可读的现价与地点。",
+      "Do 用键盘逐项检查分类、收藏、图集与弹窗，保证焦点可见，选中项能滚入视野。",
+      "Do 在浅色、暖色和深色下分别检查操作文字、价格、校验提示和图片上的控件。"
+    ],
+    "donts": [
+      "Don't 用插画替代缺失的商品照片，也不要在详情图里裁掉物品边缘。",
+      "Don't 把校区写成认证标志，或在公开列表、留言和审核记录里展示私人联系方式。",
+      "Don't 在请求失败时显示「暂无商品」，也不要只靠颜色区分已预订、已售和操作错误。"
+    ]
+  }
+}
