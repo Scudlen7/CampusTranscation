@@ -433,6 +433,63 @@ try {
     (await admin.collection('admin_accounts').getList()).totalItems,
     0
   )
+
+  const privateProfile = (profile) =>
+    profile?.id &&
+    !('phone' in profile || 'wechat' in profile || 'name' in profile)
+  await buyer.collection('users').update(buyer.authStore.record.id, {
+    phone: '13900139000',
+    wechat: 'buyer_wx',
+  })
+  const listing = await publish()
+  const chosen = await createIntent(buyer, listing)
+  const waiting = await createIntent(other, listing)
+  const checks = {
+    publicListing: privateProfile((await view(buyer, listing)).sellerProfile),
+    buyerBeforeAcceptance: privateProfile(chosen.sellerProfile),
+    sellerBeforeAcceptance: privateProfile(
+      (await view(seller, chosen)).buyerProfile
+    ),
+  }
+  await seller.collection('orders').update(chosen.id, { status: 'accepted' })
+  checks.acceptedBuyer =
+    (await view(buyer, chosen)).sellerProfile.wechat === 'seller_wx'
+  checks.acceptedSeller =
+    (await view(seller, chosen)).buyerProfile.phone === '13900139000'
+  checks.waitlist = (await view(other, waiting)).status === 'pending'
+  await buyer.collection('orders').update(chosen.id, { status: 'completed' })
+  checks.sold = (await view(seller, listing)).status === 'sold'
+  checks.endContact = privateProfile((await view(buyer, chosen)).sellerProfile)
+  checks.closeWaiting = (await view(other, waiting)).status === 'cancelled'
+  const noticesFor = async (order) =>
+    (
+      await other.collection('notifications').getList(1, 1, {
+        filter: other.filter("order = {:id} && type = 'order_update'", {
+          id: order.id,
+        }),
+      })
+    ).totalItems
+  await buyer.collection('orders').update(chosen.id, { status: 'completed' })
+  checks.notifyOnce = (await noticesFor(waiting)) === 1
+  const manual = await publish()
+  const outstanding = await createIntent(other, manual)
+  await seller.collection('items').update(manual.id, { status: 'sold' })
+  checks.manualSale =
+    (await view(other, outstanding)).status === 'cancelled' &&
+    (await noticesFor(outstanding)) === 1
+  const unclaimed = await publish()
+  checks.noPhantomReservation = await seller
+    .collection('items')
+    .update(unclaimed.id, { status: 'reserved' })
+    .then(
+      () => false,
+      (error) => error.status === 400
+    )
+  const failures = Object.keys(checks).filter((key) => !checks[key])
+  console.log(
+    `交易约束通过 ${Object.keys(checks).length - failures.length}/${Object.keys(checks).length}`
+  )
+  assert.deepEqual(failures, [])
   console.log('登录会话、后台处置、交易、商品留言与通知回归检查通过。')
 } finally {
   if (backend && backend.exitCode === null) {
